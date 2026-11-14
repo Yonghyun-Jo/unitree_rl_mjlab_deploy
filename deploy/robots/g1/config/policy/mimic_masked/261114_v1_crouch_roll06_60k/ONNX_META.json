@@ -1,0 +1,75 @@
+{
+  "exported_at": "2026-11-14",
+  "slot": "261114_v1_crouch_roll06_60k",
+  "trial": "v1",
+  "trial_day": "2026-11-14",
+  "summary": "쭈그려 걷기 skill(mode 9) 첫 실기 — 몸통 roll 닻 + 생성기 v2 head (60k)",
+  "watch": [
+    "선 자세(m 직후)에서 쭈그려 걷기로 들어갈 때 넘어지지 않나",
+    "저속 걷기·정지·재출발에서 쭈그린 높이 유지",
+    "걸을 때 상체 좌우 흔들림(sim 몸통 roll 2~3°)"
+  ],
+  "note": "쭈그려 걷기 독립 policy 한 ONNX (obs 2966 = policy 2230 + 미리보기 736, 계약 v2 · limb_z 없음 · GEMM 45 — 11-03 skill5 슬롯과 같은 계약). base = crouch_s2_m9only_cap1024_steps6 119,999 (mode 9 클립 71 구간 + teacher crouch_extra_20seg, com3) · head = crouch_s4_m9_h554_roll06_gen2aug 30k → resume 60k 59,998 (crouch_skill 751480f, com3). head 보상: 골반 높이 목표 h* = 0.554 + 0.0176·|v| (σ 0.05 · 1.0) · 몸통 roll 닻 torso_roll (σ 0.16 · 0.6) · 생성기 v2(자세 증강) 추종 · skill1 명령 장치(속도 + 발 생성기 LUT, cadence 1.0) · residual 은 다리·허리만(팔 = base 출력). 명령 봉투 = 학습 그대로 vx −0.5~1.0 · vy ±0.4 · wz ±1.0 (모드 표 vel_box, 풀스틱 = 이 끝). sim 60k (512 env × 30 s, 밀기·DR 끔, 고정 명령 8 종): 걷기 1 s 흔들림 몸통 roll 2.0~2.6° · 골반 roll 1.5~2.8° · 허리 roll 2.2~4.1° · 옆 속도 0.15~0.20 m/s (사람 판정 구간 걷기 3.63 · 2.34 · 2.40° · 0.166 m/s) · 정지 골반 기울기 −5.5° (30k −7.9°) · 무릎 92~101° · 전진 1.0 명령에 실제 0.68 m/s · 넘어짐 21 / 512 env × 30 s. 곡선은 55k 뒤 평평. 🔴 한 skill 슬롯: 키 1~8 은 거부된다(«이 슬롯이 모르는 모드»). m 으로 들어가면 곧게 선 자세에서 바로 mode 9 로 시작하는데, head 는 쭈그린 자세(RSI)에서만 시작해 봤다 — 이 진입은 학습 밖이라 sim2sim 에서 먼저 본다. qd_warn 은 mode 9 로 강제(= 제자리, 한 모드 슬롯이라 바로 풀린다 — mode1 단독 슬롯과 같다). 넘어짐 판정은 직립 모드라 늘 켜져 있다(골반 IMU 기울기 57.3° → Passive · sim 60k 골반 기울기 중앙값 22.7° · p99 36.1°, 몸통 숙임 중앙값 44.6° 는 판정과 무관).",
+  "staged_by": "deploy/scripts/stage_candidates.py",
+  "requires": [
+    "obs_contract",
+    "gait_mode_table",
+    "ref_foot_height_ref",
+    "gait_settle",
+    "gait_min_swing",
+    "safety_per_joint",
+    "mode_table",
+    "obs_contract_v2",
+    "mode5_driver",
+    "ground_safety",
+    "slot_fallback"
+  ],
+  "sampling_steps": "6",
+  "actor_hidden_dims": "[1024, 1024, 1024, 512]",
+  "obs_dim": "2966",
+  "obs_contract_version": "2",
+  "obs_contract": "base_ang_vel:3:10,projected_gravity:3:10,command:58:10,motion_root_ori_b:6:10,joint_pos:29:10,joint_vel:29:10,actions:29:10,base_vel:3:10,mask:8:10,foot_z:2:10,mode5_cmd:53:10,preview_on:1:1,preview_k1:35:1,preview:700:1",
+  "flow_base_checkpoint": "logs/rsl_rl/g1_student/2026-11-08_01-29-14_crouch_s2_m9only_cap1024_steps6/model_119999.pt",
+  "mode1_ckpt": "none",
+  "mode1_run": "",
+  "mode1_launch_commit": "",
+  "mode1_launch_commit_inferred": false,
+  "mode2_ckpt": "none",
+  "mode3_ckpt": "none",
+  "manifest": "motions/g1_crouch_indep.yaml",
+  "deploy_min_swing": 0.0,
+  "gait_parity": {
+    "근거": "체크포인트 run 의 training_meta.json commit 에서 stage4_mode1_env_cfg.FOOT_GEN 을 읽어 대조",
+    "train_FOOT_GEN": {},
+    "min_swing": "mode1 없음 (한 skill 슬롯) — FOOT_GEN·min_swing 해당 없음 · mode9 gait = 학습 FOOT_GEN_M9 (cadence 1 · settle 100 · min_swing 0.08)"
+  },
+  "verify": {
+    "onnx_vs_torch": "max|Δ| = 5.484e-06 (tol 0.0001) OK · modes 1,2,3,4,5,6,7,8,9",
+    "graph": "그래프 검증 OK — GEMM 45 = enc 4 + motion 2 + actor 5×6 + heads 9",
+    "obs_contract_sum": "obs 계약 14항 합=2966 == obs 2966  OK",
+    "mask_slice": "mask slice (1672, 1680) == env.command_mask()  OK",
+    "heads_pairing": [
+      "head mode9: base 짝 OK · cmd_mode 9 (2026-11-13_16-19-00_crouch_s4_m9_h554_roll06_gen2aug_steps6_resume30k_to60k)"
+    ],
+    "onnx_md5": "efbe69101dea3edf7be34d2b85e43bd3",
+    "sim2sim_walk": "미실행 — 사용자가 확인",
+    "real_robot": "미실행"
+  },
+  "export_cmd": "cd /home/piene/mjlab1.4/mjlab_g1_crouch && /home/piene/.local/bin/uv run --no-sync --with onnxruntime==1.22.0 python -m mjlab_g1_motion.scripts.tools.export_multihead_onnx --flow-base-checkpoint logs/rsl_rl/g1_student/2026-11-08_01-29-14_crouch_s2_m9only_cap1024_steps6/model_119999.pt --manifest motions/g1_crouch_indep.yaml --head 9=logs/rsl_rl/g1_student/2026-11-13_16-19-00_crouch_s4_m9_h554_roll06_gen2aug_steps6_resume30k_to60k/model_59998.pt --sampling-steps 6 --out exported/261114_v1_crouch_roll06_60k/policy.onnx",
+  "deployed": {
+    "status": "pending — stage_candidates --robot 또는 policy_slot push"
+  },
+  "export_commit": {
+    "head": "eabbef7a4455362dae520e8b1cf74ab455a360f8",
+    "dirty": [],
+    "at": "2026-11-14T20:31:53"
+  },
+  "heads": {
+    "9": "logs/rsl_rl/g1_student/2026-11-13_16-19-00_crouch_s4_m9_h554_roll06_gen2aug_steps6_resume30k_to60k/model_59998.pt"
+  },
+  "modes": [
+    9
+  ],
+  "mjlab_ws": "/home/piene/mjlab1.4/mjlab_g1_crouch",
+  "clips": 0
+}
