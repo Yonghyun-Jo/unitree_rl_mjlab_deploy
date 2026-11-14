@@ -1,9 +1,9 @@
 # 패리티 — `261114_v1_crouch_roll06_60k`
 
-판정 **PASS** (PASS 39 · KNOWN 0 · WARN 0 · SKIP 2 · FAIL 0) · 2026-11-14T20:32:07 · check_slot_parity.py v1
+판정 **PASS** (PASS 39 · KNOWN 0 · WARN 0 · SKIP 2 · FAIL 0) · 2026-11-14T20:33:04 · check_slot_parity.py v1
 
 - 학습 원장(각 run 의 training_meta.json commit): base `3b1c9c4` · mode9 `751480f`
-- 배포 (판정 당시): deploy repo `97725a9` · ONNX md5 `efbe69101dea` · deploy.yaml sha256 `467edb2d20c9`
+- 배포 (판정 당시): deploy repo `36af7f4` · ONNX md5 `efbe69101dea` · deploy.yaml sha256 `637641ca760e`
 - 이 표가 유효한 조건: ONNX md5·deploy.yaml sha256 가 위와 같을 것 (policy_slot push · robot.sh verify 가 본다)
 
 | # | 항목 | 학습 (원장) | 배포 | 판정 | 비고 |

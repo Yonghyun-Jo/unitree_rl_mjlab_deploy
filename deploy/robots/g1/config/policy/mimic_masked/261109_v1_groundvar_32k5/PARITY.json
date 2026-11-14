@@ -2,7 +2,7 @@
  "tool": "deploy/scripts/check_slot_parity.py",
  "tool_version": 1,
  "slot": "261109_v1_groundvar_32k5",
- "checked_at": "2026-11-09T02:10:56",
+ "checked_at": "2026-11-14T20:32:22",
  "verdict": "KNOWN",
  "counts": {
   "PASS": 39,
@@ -15,9 +15,9 @@
   "deploy_yaml_sha256": "0b1b61cc8de82e7d9f3f62575d7ad0f338c46fd0e3a9415dcc631935e779a67b"
  },
  "context_sha256": {
-  "deploy/robots/g1/src/State_Mimic.cpp": "5c555b9c62e64101406abb570fa6b5fd8feeceb6fa25a3952024853489c4cfb0",
+  "deploy/robots/g1/src/State_Mimic.cpp": "e076ff885d36f28f3871a1dbc5ee3b31aaa8141adbd3b7bfb8755d9d6afc1c2f",
   "deploy/include/isaaclab/envs/mdp/observations/observations.h": "6b3fb08a75ef44600aa222ef131b66d4404968c0f2b0f9879bd091920a4ee5e5",
-  "deploy/robots/g1/include/ModeTable.h": "22e62587418c853972d78f4295d661790682bb13c321c648abbdfd8ce1f08ea6",
+  "deploy/robots/g1/include/ModeTable.h": "fd3dfb19a7452836124c9b0ad7372fd00f493b30c33eac04a87ae69f427c0ff6",
   "deploy/robots/g1/include/DeployFeatures.h": "d78097f718d8e5430dc8ba3680df262b76b88e69d73d6c3ea660292b85d9cef4",
   "deploy/robots/g1/include/MaskedLocoController.h": "3e9e2fd4ec7c06ebbdf2df88edd35d07c9120ee3d6d0df2bffbaa43163a642be",
   "deploy/robots/g1/include/GaitLut.h": "617944f093d821f1d31c7886f7a12ccb577564465bb195f769196de11bf22c35",
@@ -31,7 +31,7 @@
   "mode3": "f22eab592412732c9793dc4cc3d911fa8c17bc4d"
  },
  "mjlab": "/home/piene/mjlab1.4/mjlab_g1_motion",
- "deploy_repo_head": "d70d2d1",
+ "deploy_repo_head": "f586e17",
  "known_used": [
   {
    "id": "K1",
@@ -50,7 +50,7 @@
    "where": "deploy/robots/g1/src/State_Mimic.cpp 의 VX_MAX_* 위 주석 (≈182행, «모드별 봉투 분리는 별건으로 남겨 둔다»)"
   }
  ],
- "elapsed_s": 3.79,
+ "elapsed_s": 0.17,
  "rows": [
   {
    "no": "1.1",
@@ -386,9 +386,9 @@
    "no": "4.2",
    "group": "4 명령·gait",
    "id": "cmd.mode1",
-   "item": "mode1 명령 범위 (조이스틱 끝 = 학습 범위의 끝)",
+   "item": "mode1 명령 범위 (조이스틱 끝 = 그 head 의 학습 범위 끝)",
    "train": "stage4_mode1 CMD_BASE_VEL vx [-1.5, 2.5] vy [-0.8, 0.8] wz [-2, 2] @87abbe8",
-   "deploy": "C++ vx [-1.5, 2.5] vy [-0.8, 0.8] wz [-2, 2] (모드 공통)",
+   "deploy": "ModeTable.h mode1 vel_box vx [-1.5, 2.5] vy [-0.8, 0.8] wz [-2, 2]",
    "verdict": "PASS",
    "note": ""
   },
@@ -396,9 +396,9 @@
    "no": "4.3",
    "group": "4 명령·gait",
    "id": "cmd.mode2",
-   "item": "mode2 명령 범위 (조이스틱 끝 = 학습 범위의 끝)",
+   "item": "mode2 명령 범위 (조이스틱 끝 = 그 head 의 학습 범위 끝)",
    "train": "stage4_mode2 CMD_BASE_VEL vx [-1, 1.5] vy [-0.8, 0.8] wz [-2, 2] @b28ceb3",
-   "deploy": "C++ vx [-1.5, 2.5] vy [-0.8, 0.8] wz [-2, 2] (모드 공통)",
+   "deploy": "ModeTable.h mode2 vel_box vx [-1.5, 2.5] vy [-0.8, 0.8] wz [-2, 2]",
    "verdict": "KNOWN",
    "note": "vx: 학습 [-1, 1.5] ≠ 배포 [-1.5, 2.5] — K2 (사용자 결정 대기: 고칠지/유지할지)"
   },

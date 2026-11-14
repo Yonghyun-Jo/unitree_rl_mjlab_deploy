@@ -1,9 +1,9 @@
 # 패리티 — `261109_v1_groundvar_32k5`
 
-판정 **KNOWN** (PASS 39 · KNOWN 2 · WARN 1 · SKIP 1 · FAIL 0) · 2026-11-09T02:10:56 · check_slot_parity.py v1
+판정 **KNOWN** (PASS 39 · KNOWN 2 · WARN 1 · SKIP 1 · FAIL 0) · 2026-11-14T20:32:22 · check_slot_parity.py v1
 
 - 학습 원장(각 run 의 training_meta.json commit): base `c8c3ea6` · mode1 `87abbe8` · mode2 `b28ceb3` · mode3 `f22eab5`
-- 배포 (판정 당시): deploy repo `d70d2d1` · ONNX md5 `9a2420e196ef` · deploy.yaml sha256 `0b1b61cc8de8`
+- 배포 (판정 당시): deploy repo `f586e17` · ONNX md5 `9a2420e196ef` · deploy.yaml sha256 `0b1b61cc8de8`
 - 이 표가 유효한 조건: ONNX md5·deploy.yaml sha256 가 위와 같을 것 (policy_slot push · robot.sh verify 가 본다)
 
 | # | 항목 | 학습 (원장) | 배포 | 판정 | 비고 |
@@ -41,8 +41,8 @@
 | 3.8 | action clip (배포 전용 기계한계) | 학습 clip 없음 (EnvelopeJointPositionActionCfg) | 29쌍 · 기본자세 포함 예 · safety pos_min/max 와 같다 | **PASS** |  |
 | 3.9 | last_action = 정책 raw 출력 | mjlab last_action → raw_action | observations.h last_action → action_manager->action() | **PASS** |  |
 | 4.1 | 모드 → [mask_upper, mask_lower] | mode1 [0, 0] · mode2 [1, 0] · mode3 [1, 1] | mode1 [0, 0] · mode2 [1, 0] · mode3 [1, 1] | **PASS** |  |
-| 4.2 | mode1 명령 범위 (조이스틱 끝 = 학습 범위의 끝) | stage4_mode1 CMD_BASE_VEL vx [-1.5, 2.5] vy [-0.8, 0.8] wz [-2, 2] @87abbe8 | C++ vx [-1.5, 2.5] vy [-0.8, 0.8] wz [-2, 2] (모드 공통) | **PASS** |  |
-| 4.3 | mode2 명령 범위 (조이스틱 끝 = 학습 범위의 끝) | stage4_mode2 CMD_BASE_VEL vx [-1, 1.5] vy [-0.8, 0.8] wz [-2, 2] @b28ceb3 | C++ vx [-1.5, 2.5] vy [-0.8, 0.8] wz [-2, 2] (모드 공통) | **KNOWN** | vx: 학습 [-1, 1.5] ≠ 배포 [-1.5, 2.5] — K2 (사용자 결정 대기: 고칠지/유지할지) |
+| 4.2 | mode1 명령 범위 (조이스틱 끝 = 그 head 의 학습 범위 끝) | stage4_mode1 CMD_BASE_VEL vx [-1.5, 2.5] vy [-0.8, 0.8] wz [-2, 2] @87abbe8 | ModeTable.h mode1 vel_box vx [-1.5, 2.5] vy [-0.8, 0.8] wz [-2, 2] | **PASS** |  |
+| 4.3 | mode2 명령 범위 (조이스틱 끝 = 그 head 의 학습 범위 끝) | stage4_mode2 CMD_BASE_VEL vx [-1, 1.5] vy [-0.8, 0.8] wz [-2, 2] @b28ceb3 | ModeTable.h mode2 vel_box vx [-1.5, 2.5] vy [-0.8, 0.8] wz [-2, 2] | **KNOWN** | vx: 학습 [-1, 1.5] ≠ 배포 [-1.5, 2.5] — K2 (사용자 결정 대기: 고칠지/유지할지) |
 | 4.4 | FOOT_GEN 판독기 두 벌이 같은 값을 읽는가 (계측기 자기검증) | import (그 commit 의 cfg 모듈) | stage_candidates.foot_gen_at (META gait_parity 를 쓴 판독기) | **PASS** |  |
 | 4.5 | mode1 발-z 생성 조건 (foot_z obs 의 값) | FOOT_GEN@87abbe8: source=lut cadence=1.15 settle_steps=100 min_swing=0.08 stand_deadzone=0 turn_k=0.3 walk_max=1.2 run_min=1.7 table=2 turn_asym=True settle_eff=0.15 settle_phase=0.07 | deploy gait: source=lut cadence=1.15 settle_steps=100 min_swing=0.08 stand_deadzone=0 turn_k=0.3 walk_max=1.2 run_min=1.7 table=2 turn_asym=True settle_eff=0.15 settle_phase=0.07 | **PASS** |  |
 | 4.6 | mode2 발-z 생성 조건 (foot_z obs 의 값) | FOOT_GEN@b28ceb3: source=lut cadence=1 settle_steps=0 min_swing=0 stand_deadzone=0.15 turn_k=0.3 walk_max=1.2 run_min=1.7 table=1 turn_asym=True | deploy gait: source=lut cadence=1 settle_steps=0 min_swing=0 stand_deadzone=0.15 turn_k=0.3 walk_max=1.2 run_min=1.7 table=1 turn_asym=False | **KNOWN** | turn_asym: 학습 True ≠ 배포 False — K1 (사용자 결정 대기: 고칠지/유지할지) |

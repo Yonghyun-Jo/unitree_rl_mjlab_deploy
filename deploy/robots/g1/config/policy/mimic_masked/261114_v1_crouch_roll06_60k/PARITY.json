@@ -2,7 +2,7 @@
  "tool": "deploy/scripts/check_slot_parity.py",
  "tool_version": 1,
  "slot": "261114_v1_crouch_roll06_60k",
- "checked_at": "2026-11-14T20:32:07",
+ "checked_at": "2026-11-14T20:33:04",
  "verdict": "PASS",
  "counts": {
   "PASS": 39,
@@ -10,7 +10,7 @@
  },
  "fresh": {
   "onnx_md5": "efbe69101dea3edf7be34d2b85e43bd3",
-  "deploy_yaml_sha256": "467edb2d20c96e234e0dd275d8a25c4daf46ecfade9eef47455e9df7c05de5cb"
+  "deploy_yaml_sha256": "637641ca760e537c78fb938b136b1cf913d0b72377a8dbfb43d727c41d8aaa62"
  },
  "context_sha256": {
   "deploy/robots/g1/src/State_Mimic.cpp": "e076ff885d36f28f3871a1dbc5ee3b31aaa8141adbd3b7bfb8755d9d6afc1c2f",
@@ -27,9 +27,9 @@
   "mode9": "751480f17aadaffa1021620f78fff83bb1e76e5d"
  },
  "mjlab": "/home/piene/mjlab1.4/mjlab_g1_crouch",
- "deploy_repo_head": "97725a9",
+ "deploy_repo_head": "36af7f4",
  "known_used": [],
- "elapsed_s": 6.57,
+ "elapsed_s": 0.14,
  "rows": [
   {
    "no": "1.1",

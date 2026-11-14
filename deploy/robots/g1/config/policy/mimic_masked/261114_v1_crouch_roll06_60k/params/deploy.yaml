@@ -24,10 +24,10 @@ requires:
   - obs_contract_v2     # 🔴 관측 항 mode_mask · mode5_command · motion_preview_on/k1/preview
   - mode5_driver        # 🔴 mode5 자세 버튼(Mode5Driver) + 골반 높이 추정(z_fk) + 이탈 조건에 실측 자세
   - ground_safety       # 🔴 넘어짐·qd_warn 을 표의 안전 등급으로 (mode4·5 = GroundCapable)
-  - slot_fallback     # 🔴 mode1 없는 한 skill 슬롯 — 안전 폴백 = 첫 모드의 직립 버튼. 옛 바이너리는 기동 거부
+  - slot_fallback     # 🔴 mode1 없는 한 skill 슬롯 — 안전 폴백 = 첫 모드(직립 버튼 · 명령만으로 서서 걷기). 옛 바이너리는 기동 거부
 
-# 이 슬롯(ONNX)이 아는 모드. 1 = base 만(폴백 — qd 안전 래치를 풀 모드라 빠지면 기동 거부),
-# 4 = 클립 재생 헤드, 5 = 저자세 자세 헤드. 2·3 은 ONNX 안에 base 로 있지만 이 슬롯은 내놓지 않는다.
+# 이 슬롯(ONNX)이 아는 모드 = [9] (9 crouch). 안전 폴백 = mode9 «crouch» (명령만으로 서서 걷는 모드).
+# ONNX 안의 다른 모드 칸(head 없음 = 학습 안 한 base)은 이 슬롯이 내놓지 않는다 — 그 키는 «이 슬롯이 모르는 모드» 로 거부.
 modes: [9]
 
 joint_ids_map: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28]
