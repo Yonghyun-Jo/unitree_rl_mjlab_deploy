@@ -1,0 +1,22 @@
+# 실기 후보 — 2026-11-14 (stage_candidates.py 입력). 슬롯 이름 = <day>_<alias>_<label>
+# 쭈그려 걷기 skill(mode 9) 독립 policy 한 ONNX. mode1 head 가 없는 «한 skill 슬롯» — 안전 폴백(체류 시작 · qd_warn)이
+# mode 9 자신이다(명령만으로 서서 걷는 모드, ModeRuntime.h slot_fallback_mode 2026-11-14).
+# ⚠ v2 = 261109_v1_groundvar_32k5 (mode1 groundvar 32.5k, 11-09 후보 · sim2sim ★4 · 실기 미실행) 는 이 파일이 아니라
+#   `stage_candidates.py --no-archive` 뒤 `policy_slot.py activate --day 261114 v1=… v2=261109_v1_groundvar_32k5` 로 손으로 붙인다.
+#   이 파일로 stage_candidates.py 를 다시 돌리면 ACTIVE.yaml 이 v1 로만 다시 써져 v2 가 빠진다 → 돌린 뒤 같은 activate 로 다시 붙인다.
+day: 261114
+candidates:
+  - alias: v1
+    label: crouch_roll06_60k
+    mjlab: ~/mjlab1.4/mjlab_g1_crouch
+    base: logs/rsl_rl/g1_student/2026-11-08_01-29-14_crouch_s2_m9only_cap1024_steps6/model_119999.pt
+    # ↑ 쭈그려 걷기 전용 stage2 flow base (mode_probs = mode 9 만 · manifest g1_crouch_indep · com3 120k)
+    manifest: motions/g1_crouch_indep.yaml      # base 의 학습 manifest (export env 를 짓는 데만 쓴다)
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45            # 계약 v2 슬롯 — 작동 상수·safety 를 가져온다 (11-03 skill5 한 skill 슬롯과 같은 템플릿)
+    heads:
+      9: logs/rsl_rl/g1_student/2026-11-13_16-19-00_crouch_s4_m9_h554_roll06_gen2aug_steps6_resume30k_to60k/model_59998.pt
+    modes: [9]                                  # 한 skill 슬롯 — 1~8 칸은 학습 안 한 base 라 내놓지 않는다
+    summary: "쭈그려 걷기 skill(mode 9) 첫 실기 — 몸통 roll 닻 + 생성기 v2 head (60k)"
+    watch: ["선 자세(m 직후)에서 쭈그려 걷기로 들어갈 때 넘어지지 않나", "저속 걷기·정지·재출발에서 쭈그린 높이 유지", "걸을 때 상체 좌우 흔들림(sim 몸통 roll 2~3°)"]
+    note: "쭈그려 걷기 독립 policy 한 ONNX (obs 2966 = policy 2230 + 미리보기 736, 계약 v2 · limb_z 없음 · GEMM 45 — 11-03 skill5 슬롯과 같은 계약). base = crouch_s2_m9only_cap1024_steps6 119,999 (mode 9 클립 71 구간 + teacher crouch_extra_20seg, com3) · head = crouch_s4_m9_h554_roll06_gen2aug 30k → resume 60k 59,998 (crouch_skill 751480f, com3). head 보상: 골반 높이 목표 h* = 0.554 + 0.0176·|v| (σ 0.05 · 1.0) · 몸통 roll 닻 torso_roll (σ 0.16 · 0.6) · 생성기 v2(자세 증강) 추종 · skill1 명령 장치(속도 + 발 생성기 LUT, cadence 1.0) · residual 은 다리·허리만(팔 = base 출력). 명령 봉투 = 학습 그대로 vx −0.5~1.0 · vy ±0.4 · wz ±1.0 (모드 표 vel_box, 풀스틱 = 이 끝). sim 60k (512 env × 30 s, 밀기·DR 끔, 고정 명령 8 종): 걷기 1 s 흔들림 몸통 roll 2.0~2.6° · 골반 roll 1.5~2.8° · 허리 roll 2.2~4.1° · 옆 속도 0.15~0.20 m/s (사람 판정 구간 걷기 3.63 · 2.34 · 2.40° · 0.166 m/s) · 정지 골반 기울기 −5.5° (30k −7.9°) · 무릎 92~101° · 전진 1.0 명령에 실제 0.68 m/s · 넘어짐 21 / 512 env × 30 s. 곡선은 55k 뒤 평평. 🔴 한 skill 슬롯: 키 1~8 은 거부된다(«이 슬롯이 모르는 모드»). m 으로 들어가면 곧게 선 자세에서 바로 mode 9 로 시작하는데, head 는 쭈그린 자세(RSI)에서만 시작해 봤다 — 이 진입은 학습 밖이라 sim2sim 에서 먼저 본다. qd_warn 은 mode 9 로 강제(= 제자리, 한 모드 슬롯이라 바로 풀린다 — mode1 단독 슬롯과 같다). 넘어짐 판정은 직립 모드라 늘 켜져 있다(골반 IMU 기울기 57.3° → Passive · sim 60k 골반 기울기 중앙값 22.7° · p99 36.1°, 몸통 숙임 중앙값 44.6° 는 판정과 무관)."

@@ -1,6 +1,6 @@
 #pragma once
 // ModeTable.h — 🔴 생성 파일. 손으로 고치지 않는다.  python3 deploy/scripts/gen_mode_table_header.py --write
-//   학습 사실: mjlab_g1_motion/mode_spec.py @ 45dc2c9c9be0
+//   학습 사실: mjlab_g1_motion/mode_spec.py @ 22270dbf5f7a
 //   배포 사실: deploy/robots/g1/config/modes.yaml
 // C++ 은 모드를 «번호» 로 비교하지 않고 이 표의 «성질» 을 묻는다 (rules/ADDING_A_MODE.md).
 #include <array>
@@ -13,7 +13,7 @@ enum class Safety : unsigned char { UprightOnly, GroundCapable };
 enum class Exit : unsigned char { Always, Upright, StandingHold, ViaGround };
 
 inline constexpr int MASK_DIM = 8;
-inline constexpr int N_MODES = 6;
+inline constexpr int N_MODES = 9;
 
 struct Row {
   int id; const char* name; char key;
@@ -22,16 +22,20 @@ struct Row {
   RefSource ref_source; FootZ foot_z;
   bool arm_blend_enter, crossfade_enter;
   Safety safety; Exit exit;
+  float vx_bwd, vx_fwd, vy_max, wz_max;   // base_vel 명령 봉투(크기) — modes.yaml vel_box = 그 모드 head 의 학습 범위
   const char* gait_key;
 };
 
 inline constexpr std::array<Row, N_MODES> ROWS = {{
-  {1, "loco", '1', {{0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}}, false, false, true, false, true, false, false, RefSource::None, FootZ::Gen, true, false, Safety::UprightOnly, Exit::Always, "mode1"},
-  {2, "upper", '2', {{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}}, true, false, true, false, true, false, false, RefSource::Vr, FootZ::Gen, false, true, Safety::UprightOnly, Exit::Always, "mode2"},
-  {3, "track", '3', {{1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}}, true, true, false, false, true, false, false, RefSource::Vr, FootZ::Ref, false, true, Safety::UprightOnly, Exit::Always, "mode3"},
-  {4, "playback", '4', {{1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}}, true, true, false, true, true, false, false, RefSource::Clip, FootZ::Ref, false, true, Safety::GroundCapable, Exit::Always, "mode4"},
-  {5, "ground", '5', {{0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f}}, false, false, false, false, false, true, false, RefSource::None, FootZ::None, false, true, Safety::GroundCapable, Exit::Always, "mode5"},
-  {6, "crawl", '6', {{0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f}}, false, false, true, false, false, false, true, RefSource::None, FootZ::None, false, true, Safety::GroundCapable, Exit::Always, "mode6"},
+  {1, "loco", '1', {{0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}}, false, false, true, false, true, false, false, RefSource::None, FootZ::Gen, true, false, Safety::UprightOnly, Exit::Always, 1.5f, 2.5f, 0.8f, 2.0f, "mode1"},
+  {2, "upper", '2', {{1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}}, true, false, true, false, true, false, false, RefSource::Vr, FootZ::Gen, false, true, Safety::UprightOnly, Exit::Always, 1.5f, 2.5f, 0.8f, 2.0f, "mode2"},
+  {3, "track", '3', {{1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}}, true, true, false, false, true, false, false, RefSource::Vr, FootZ::Ref, false, true, Safety::UprightOnly, Exit::Always, 1.5f, 2.5f, 0.8f, 2.0f, "mode3"},
+  {4, "playback", '4', {{1.0f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f}}, true, true, false, true, true, false, false, RefSource::Clip, FootZ::Ref, false, true, Safety::GroundCapable, Exit::Always, 1.5f, 2.5f, 0.8f, 2.0f, "mode4"},
+  {5, "ground", '5', {{0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f, 0.0f}}, false, false, false, false, false, true, false, RefSource::None, FootZ::None, false, true, Safety::GroundCapable, Exit::Always, 1.5f, 2.5f, 0.8f, 2.0f, "mode5"},
+  {6, "crawl", '6', {{0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 0.0f}}, false, false, true, false, false, false, true, RefSource::None, FootZ::None, false, true, Safety::GroundCapable, Exit::Always, 0.3f, 0.5f, 0.3f, 1.0f, "mode6"},
+  {7, "reserved7", '7', {{0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f}}, false, false, false, false, false, false, false, RefSource::None, FootZ::None, false, true, Safety::UprightOnly, Exit::Always, 1.5f, 2.5f, 0.8f, 2.0f, "mode7"},
+  {8, "reserved8", '8', {{0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f, 0.0f}}, false, false, false, false, false, false, false, RefSource::None, FootZ::None, false, true, Safety::UprightOnly, Exit::Always, 1.5f, 2.5f, 0.8f, 2.0f, "mode8"},
+  {9, "crouch", '9', {{0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 0.0f, 1.0f}}, false, false, true, false, true, false, false, RefSource::None, FootZ::Gen, true, false, Safety::UprightOnly, Exit::Always, 0.5f, 1.0f, 0.4f, 1.0f, "mode9"},
 }};
 
 inline constexpr bool valid(int mode) { return mode >= 1 && mode <= N_MODES; }

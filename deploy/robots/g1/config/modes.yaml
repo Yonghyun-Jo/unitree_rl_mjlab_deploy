@@ -9,14 +9,24 @@
 #   safety          upright_only | ground_capable
 #   exit            always | upright | standing_hold | via_ground     이 모드에서 «나갈 때» 의 조건
 #   gait            deploy.yaml `gait:` 블록에서 읽을 키. 발 생성기를 안 쓰는 모드도 표 칸은 갖는다
+#   vel_box         [vx 후진, vx 전진, |vy|, |wz|] — base_vel 명령 봉투(크기). 🔴 = 그 모드 head 의 학습 CMD_BASE_VEL.
+#                   조이스틱 풀스틱 = 이 끝, 키보드·GUI·VR 합도 여기서 자른다(State_Mimic g_joystick_base_vel).
+#                   base_vel 을 안 쓰는 모드(5·7·8)도 칸은 갖는다(mode1 값). 판정 = check_slot_parity «cmd.modeN».
 modes:
-  1: {key: "1", ref_source: none, foot_z: gen,  arm_blend_enter: true,  crossfade_enter: false, safety: upright_only,   exit: always,        gait: mode1}
-  2: {key: "2", ref_source: vr,   foot_z: gen,  arm_blend_enter: false, crossfade_enter: true,  safety: upright_only,   exit: always,        gait: mode2}
-  3: {key: "3", ref_source: vr,   foot_z: ref,  arm_blend_enter: false, crossfade_enter: true,  safety: upright_only,   exit: always,        gait: mode3}
+  1: {key: "1", ref_source: none, foot_z: gen,  arm_blend_enter: true,  crossfade_enter: false, safety: upright_only,   exit: always,        gait: mode1, vel_box: [1.5, 2.5, 0.8, 2.0]}
+  2: {key: "2", ref_source: vr,   foot_z: gen,  arm_blend_enter: false, crossfade_enter: true,  safety: upright_only,   exit: always,        gait: mode2, vel_box: [1.5, 2.5, 0.8, 2.0]}
+  3: {key: "3", ref_source: vr,   foot_z: ref,  arm_blend_enter: false, crossfade_enter: true,  safety: upright_only,   exit: always,        gait: mode3, vel_box: [1.5, 2.5, 0.8, 2.0]}
   # 🔴 2026-09-23 사용자 지시: «모드 사이는 언제든지 바꿀 수 있게» → 4·5·6 의 이탈 조건을 always 로.
   #    되돌리는 법 = 이 열을 upright / standing_hold 로 바꾸고 헤더 재생성(코드 수정 0). 그 조건들이
   #    무엇을 막았는지는 rules/ADDING_A_MODE.md 함정 (e)·(f) 와 ModeRuntime::request 에 그대로 남아 있다.
   #    지금 남은 방어 = 넘어짐 판정(바닥 모드에서 직립 모드로 나가면 즉시 적용 → 기울면 Passive) · qd_warn/crit.
-  4: {key: "4", ref_source: clip, foot_z: ref,  arm_blend_enter: false, crossfade_enter: true,  safety: ground_capable, exit: always,        gait: mode4}
-  5: {key: "5", ref_source: none, foot_z: none, arm_blend_enter: false, crossfade_enter: true,  safety: ground_capable, exit: always,        gait: mode5}
-  6: {key: "6", ref_source: none, foot_z: none, arm_blend_enter: false, crossfade_enter: true,  safety: ground_capable, exit: always,        gait: mode6}
+  4: {key: "4", ref_source: clip, foot_z: ref,  arm_blend_enter: false, crossfade_enter: true,  safety: ground_capable, exit: always,        gait: mode4, vel_box: [1.5, 2.5, 0.8, 2.0]}
+  5: {key: "5", ref_source: none, foot_z: none, arm_blend_enter: false, crossfade_enter: true,  safety: ground_capable, exit: always,        gait: mode5, vel_box: [1.5, 2.5, 0.8, 2.0]}
+  6: {key: "6", ref_source: none, foot_z: none, arm_blend_enter: false, crossfade_enter: true,  safety: ground_capable, exit: always,        gait: mode6, vel_box: [0.3, 0.5, 0.3, 1.0]}
+  # 7·8 = 자리 표시(mjlab mode_spec reserved7·8 — 행이 1..N 연속이어야 해서 둔다). 어느 슬롯도 내놓지 않는다.
+  7: {key: "7", ref_source: none, foot_z: none, arm_blend_enter: false, crossfade_enter: true,  safety: upright_only,   exit: always,        gait: mode7, vel_box: [1.5, 2.5, 0.8, 2.0]}
+  8: {key: "8", ref_source: none, foot_z: none, arm_blend_enter: false, crossfade_enter: true,  safety: upright_only,   exit: always,        gait: mode8, vel_box: [1.5, 2.5, 0.8, 2.0]}
+  # 9 = 쭈그려 걷기(crouch_skill, 2026-11-14). 명령 꼴 = mode1(base_vel + 발 생성기), 참조 관절 없음.
+  #   봉투 = stage4_mode9_env_cfg.CMD_BASE_VEL_M9: vx (−0.5, 1.0) · vy ±0.4 · wz ±1.0 (학습 범위 그대로 — 사용자 11-14).
+  #   발-z = 슬롯 deploy.yaml gait: mode9 (FOOT_GEN_M9: cadence 1.0 · settle 100 · min_swing 0.08).
+  9: {key: "9", ref_source: none, foot_z: gen,  arm_blend_enter: true,  crossfade_enter: false, safety: upright_only,   exit: always,        gait: mode9, vel_box: [0.5, 1.0, 0.4, 1.0]}

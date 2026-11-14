@@ -194,13 +194,13 @@ def foot_gen_at(commit):
     m = re.search(r"FOOT_GEN\s*=\s*dict\((.*?)\)\n", r.stdout, re.S)
     if not m:
         return {}
-    body = m.group(1)
+    return _foot_gen_body(m.group(1))
+
+
+def _foot_gen_body(body):
+    """`dict(...)` 본문에서 gait 패리티 키만. 스칼라(cadence_scale=1.15) · 모드별 dict({9: 1.0}) 둘 다."""
     out = {}
-    for key in ("cadence_scale", "settle_eff", "settle_phase", "turn_k", "stance_z"):
-        mm = re.search(r"\b%s\s*=\s*([0-9.]+)" % key, body)
-        if mm:
-            out[key] = float(mm.group(1))
-    for key in ("settle_steps", "min_swing"):
+    for key in ("cadence_scale", "settle_eff", "settle_phase", "turn_k", "stance_z", "settle_steps", "min_swing"):
         mm = re.search(r"\b%s\s*=\s*\{([^}]*)\}" % key, body)
         if mm:
             d = {}
@@ -209,7 +209,50 @@ def foot_gen_at(commit):
                     k, v = kv.split(":", 1)
                     d[int(k)] = float(v)
             out[key] = d
+        elif key not in ("settle_steps", "min_swing"):
+            mm = re.search(r"\b%s\s*=\s*([0-9.]+)" % key, body)
+            if mm:
+                out[key] = float(mm.group(1))
     return out
+
+
+def foot_gen_mode_at(commit, mode):
+    """그 commit 에서 mode 의 head 가 학습한 FOOT_GEN (gait 패리티 키만, 값은 그 모드 것 하나로 풀어서).
+
+    mode1 = stage4_mode1_env_cfg.FOOT_GEN. 다른 모드 = stage4_mode<m>_env_cfg 의 `FOOT_GEN_M<m> = dict(FOOT_GEN, …)`
+    (mode1 FOOT_GEN 위에 덮어쓴 판, 예: 쭈그려 걷기 FOOT_GEN_M9) — 못 읽으면 {}. 판정은 check_slot_parity
+    gait.mode<m> 이 그 commit 의 cfg 를 import 해 다시 대조한다(판독기 두 벌)."""
+    base = foot_gen_at(commit)
+    if mode == 1 or not base:
+        over = {}
+    else:
+        r = subprocess.run(["git", "show", "%s:%s" % (commit, CFG_REL.replace("mode1", "mode%d" % mode))], cwd=MJLAB,
+                           text=True, capture_output=True)
+        mm = re.search(r"FOOT_GEN_M%d\s*=\s*dict\(FOOT_GEN,(.*?)\)\n" % mode, r.stdout, re.S) if r.returncode == 0 else None
+        if not mm:
+            return {}
+        over = _foot_gen_body(mm.group(1))
+    merged = dict(base, **over)
+    return {k: (v.get(mode, 0.0 if k in ("settle_steps", "min_swing") else None) if isinstance(v, dict) else v)
+            for k, v in merged.items()}
+
+
+def slot_fallback_mode(modes):
+    """C++ ModeRuntime.h slot_fallback_mode 의 파이썬 판 — 판정 근거 = ModeTable.h 행(check_slot_parity.cpp_facts).
+    첫 행이 목록에 있으면 그 행, 없으면 첫 모드가 스스로 서는 명령(자세 버튼 mode5_cmd_live · 명령만으로 서서 걷기 =
+    참조 없음 ∧ UprightOnly ∧ base_vel_live)을 가질 때 그 모드, 아니면 0 (= g1_ctrl 기동 거부)."""
+    import check_slot_parity as csp
+    rows = csp.cpp_facts().get("mode_rows") or {}
+    if not rows:
+        raise RuntimeError("ModeTable.h 행을 못 읽었다")
+    first = min(rows)
+    if first in modes:
+        return first
+    if modes and modes[0] in rows:
+        r = rows[modes[0]]
+        if r["mode5_cmd_live"] or (r["ref_source"] == "None" and r["safety"] == "UprightOnly" and r["base_vel_live"]):
+            return modes[0]
+    return 0
 
 
 # ── ① export ─────────────────────────────────────────────────────────────
@@ -489,9 +532,45 @@ def render_multihead_yaml(tmpl_text, cand, slot, cfg, fg_train, obs_lines, clip_
           ("#   mode1 = %s @launch %s -> stage4_mode1_env_cfg.FOOT_GEN: %s" % (
               os.path.basename(os.path.dirname(heads[1])), (training_commit(heads[1]) or "?")[:7],
               ", ".join("%s %s" % (k, v) for k, v in fg_train.items()) or "(launch 커밋을 못 읽음)")
-           if 1 in heads else "#   mode1 = 없음 (한 skill 슬롯 — 아래 gait 블록은 템플릿 그대로, 이 슬롯은 읽지 않는다)"),
+           if 1 in heads else "#   mode1 = 없음 (한 skill 슬롯 — 아래 mode1 줄은 템플릿 그대로, 이 슬롯은 읽지 않는다. 발 생성기 모드 9 는 자기 줄)"),
           "#   mode4 = 참조(클립) 발-z, mode5·6 = 0 — 생성기를 안 쓴다 → 줄 없음(= C++ 기본값)."]
-    text = text[:g0] + "\n".join(gc) + text[g1:]
+    # 발 생성기를 쓰는 모드 중 mode1 이 아닌 것(표 foot_z == Gen — 쭈그려 걷기 9)은 그 head 가 학습한 FOOT_GEN 으로
+    # `  mode<m>: {...}` 줄을 쓴다. 안 쓰면 C++ load_gait_cfg 가 그 키를 조용히 건너뛰어 기본값(quintic·V1)으로 돈다
+    # (rules/ADDING_A_MODE.md 3절). source·table·turn_asym 은 템플릿 mode1 줄(같은 LUT 코드), cadence·settle_steps·
+    # min_swing 은 그 모드 값 — 패리티 gait.mode<m> 이 그 head commit 의 cfg 를 import 해 전부 다시 대조한다.
+    import check_slot_parity as csp
+    rows = csp.cpp_facts().get("mode_rows") or {}
+    for m in modes:
+        if m == 1 or m not in heads or (rows.get(m) or {}).get("foot_z") != "Gen":
+            continue
+        commit = training_commit(heads[m]) or training_commit_inferred(heads[m])
+        fg = foot_gen_mode_at(commit, m) if commit else {}
+        if not fg or fg.get("cadence_scale") is None:
+            raise RuntimeError("mode%d head 의 FOOT_GEN 을 launch commit %s 에서 못 읽었다 — gait: mode%d 를 쓸 수 없다"
+                               % (m, commit or "?", m))
+        m1 = _MODE1_LINE.search(text)
+        if not m1:
+            raise RuntimeError("템플릿 deploy.yaml 에 `  mode1: {...}` 줄이 없다 — mode%d 줄의 source·table·turn_asym 을 못 정한다" % m)
+        kv = dict(x.strip().split(":", 1) for x in m1.group(1).split(",") if ":" in x)
+        kv = {k.strip(): v.strip() for k, v in kv.items() if k.strip() in ("source", "table", "turn_asym")}
+        ms_c = cand.get("min_swing")
+        if ms_c is not None and abs(float(ms_c) - float(fg["min_swing"])) > 1e-9:
+            raise RuntimeError("후보 min_swing %s ≠ mode%d head 학습 min_swing %g — 의도한 A/B 면 후보 파일에서 빼고 따로 다룬다"
+                               % (ms_c, m, fg["min_swing"]))
+        kv.update(cadence="%g" % fg["cadence_scale"], settle_steps="%d" % int(fg["settle_steps"]))
+        if fg["min_swing"] > 0:
+            kv["min_swing"] = "%g" % fg["min_swing"]
+        line = "  mode%d: {%s}\n" % (m, ", ".join("%s: %s" % kv_ for kv_ in kv.items()))
+        note = ("  # mode%d = %s/%s @launch %s -> stage4_mode%d_env_cfg.FOOT_GEN_M%d: cadence %g · settle_steps %d · min_swing %g\n"
+                % (m, os.path.basename(os.path.dirname(heads[m])), os.path.basename(heads[m]), commit[:7], m, m,
+                   fg["cadence_scale"], int(fg["settle_steps"]), fg["min_swing"]))
+        old = re.compile(r"^(?:  # mode%d = [^\n]*\n)?  mode%d: \{[^}]*\}[^\n]*\n" % (m, m), re.M)
+        if old.search(text):
+            text = old.sub(lambda _m: note + line, text, count=1)
+        else:                                         # mode1 줄 바로 뒤에 (gait: 블록 안)
+            text = text[:m1.end()] + note + line + text[m1.end():]
+        parity += " · mode%d gait = 학습 FOOT_GEN_M%d (cadence %g · settle %d · min_swing %g)" % (
+            m, m, fg["cadence_scale"], int(fg["settle_steps"]), fg["min_swing"])
     if clip_names:
         text = text.rstrip("\n") + "\n\n" + "\n".join(
             ["# ── 클립 재생 모드(mode4)가 고를 클립 (기능 clip_list) — 학습 manifest 의 mode4 클립 %d 개, manifest 순서." % len(clip_names),
@@ -849,10 +928,11 @@ def main():
             if not cc.get(k):
                 die("새 형식 후보 %s 에 %s 가 없다" % (c.get("alias"), k))
         _modes = [int(m) for m in (c.get("modes") or sorted(cand_heads(c)))]
-        if 1 not in cand_heads(c) and (1 in _modes or 5 not in _modes[:1]):
-            # mode1 head 없는 한 skill 슬롯은 첫 모드가 직립 버튼 모드(5)일 때만 — C++ slot_fallback_mode 와 같은 규칙
-            die("새 형식 후보 %s 에 heads 1(mode1) 이 없다 — 한 skill 슬롯이면 modes 를 [5, …] 로 (첫 모드 = 직립 버튼 폴백)"
-                % c.get("alias"))
+        if 1 not in cand_heads(c) and (1 in _modes or slot_fallback_mode(_modes) == 0):
+            # mode1 head 없는 한 skill 슬롯은 첫 모드가 스스로 서는 모드(직립 버튼 5 · 서서 걷기 9)일 때만 —
+            # C++ slot_fallback_mode 와 같은 규칙(이 파일의 slot_fallback_mode, tests/test_slot_fallback_mirror.py)
+            die("새 형식 후보 %s 에 heads 1(mode1) 이 없다 — 한 skill 슬롯이면 첫 모드가 스스로 서는 모드여야 한다 "
+                "(직립 버튼 5 · 명령만으로 서서 걷기 9). 지금 modes %s" % (c.get("alias"), _modes))
         with mjlab_ws(c.get("mjlab")):
             for p_ in [cc["base"], cc["manifest"]] + list(cand_heads(c).values()):
                 if not os.path.exists(os.path.join(MJLAB, p_)):

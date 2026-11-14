@@ -7,7 +7,7 @@
 | 어디 | 무엇 |
 |---|---|
 | 학습 repo `src/mjlab_g1_motion/mode_spec.py` `MODES` | `name` · `bits`(8칸 중 새 비트, `MASK_DIM=8`) · `track_upper`/`track_lower` · `base_vel_live` · `motion_preview` · `foot_z_live` · `mode5_cmd_live` · `crawl_cmd_live` |
-| 배포 repo `deploy/robots/g1/config/modes.yaml` | `key` · `ref_source`(none/vr/clip) · `foot_z`(none/gen/ref) · `arm_blend_enter` · `crossfade_enter` · `safety`(upright_only/ground_capable) · `exit`(always/upright/standing_hold/via_ground) · `gait` |
+| 배포 repo `deploy/robots/g1/config/modes.yaml` | `key` · `ref_source`(none/vr/clip) · `foot_z`(none/gen/ref) · `arm_blend_enter` · `crossfade_enter` · `safety`(upright_only/ground_capable) · `exit`(always/upright/standing_hold/via_ground) · `gait` · `vel_box`([vx 후진, vx 전진, \|vy\|, \|wz\|] = 그 모드 head 의 학습 CMD_BASE_VEL — 조이스틱 끝·키보드·GUI·VR 합을 여기서 자른다, 2026-11-14) |
 
 모드 번호는 1부터 빈칸 없이. 두 표의 모드 집합이 다르면 생성이 그 자리에서 죽는다.
 `gait` 열은 **키일 뿐**이다 — `deploy.yaml` 의 어느 `gait:` 하위블록을 읽을지 고른다. 그 블록 자체는 여기 없다: `foot_z: gen` 모드라면 각 슬롯의 `params/deploy.yaml` 에 **따로** 채워야 한다(3절).
@@ -16,7 +16,7 @@
 python3 deploy/scripts/gen_mode_table_header.py --write     # ModeTable.h 재생성. 두 표가 모순이면 여기서 실패한다
 bash deploy/robots/g1/tests/run_unit_tests.sh
 ```
-`--write` 대신 `--check` 로 «헤더가 원장과 같은가» 만 볼 수도 있다(CI 용, 파일을 안 바꾼다). `--mjlab <경로>` 로 다른 mjlab 워크트리의 `mode_spec.py` 를 가리킬 수 있다 — 기본값은 `~/mjlab1.4/mjlab_g1_mode45` 다.
+`--write` 대신 `--check` 로 «헤더가 원장과 같은가» 만 볼 수도 있다(CI 용, 파일을 안 바꾼다). `--mjlab <경로>` 로 다른 mjlab 워크트리의 `mode_spec.py` 를 가리킬 수 있다 — 기본값(`DEFAULT_MJLAB`)은 표의 모든 행을 가진 워크트리 `~/mjlab1.4/mjlab_g1_crouch` 다(2026-11-14, mode9 쭈그려 걷기 · 7·8 은 reserved — 그 전 mode45). `run_unit_tests.sh` 의 같은 검사는 `G1_MODE_SPEC_MJLAB` 로 바꾼다. 다른 브랜치의 7(점프)·8(상자)을 들일 땐 그 행을 가진 mode_spec 이 필요하다(브랜치 병합).
 
 생성기가 실제로 막는 모순 셋: `foot_z: none` ⇔ 학습 `foot_z_live=False`, `ref_source: none` ⇔ `track_upper`/`track_lower` 둘 다 False, `motion_preview=True` 면 `ref_source` 는 반드시 `clip`. 이 셋 밖의 모순(예: `safety`/`exit` 조합이 이상함)은 생성기가 안 잡는다 — 리뷰가 봐야 한다.
 
@@ -30,7 +30,7 @@ bash deploy/robots/g1/tests/run_unit_tests.sh
 
 ## 3. 슬롯
 
-새 모드를 아는 ONNX 슬롯의 `deploy.yaml` 에 `modes: [1, 2, …, N]`. 없으면 계약 v1 = `{1,2,3,4}` 로 보고(`State_Mimic.h` 기본값) 새 모드 요청을 거부한다. 이 목록은 `enter()` 에서 `g_mode.set_supported()` 로 매 체류마다 다시 건다.
+새 모드를 아는 ONNX 슬롯의 `deploy.yaml` 에 `modes: [1, 2, …, N]`. 한 skill 슬롯(첫 행 mode1 없음)은 첫 모드가 스스로 서는 모드여야 한다 — 자세 버튼(mode5_cmd_live) 또는 명령만으로 서서 걷기(참조 없음 ∧ upright_only ∧ base_vel_live, 예 mode9). 그 모드가 안전 폴백이 된다(`ModeRuntime.h` `slot_fallback_mode` · 파이썬 판 `stage_candidates.slot_fallback_mode`). 없으면 계약 v1 = `{1,2,3,4}` 로 보고(`State_Mimic.h` 기본값) 새 모드 요청을 거부한다. 이 목록은 `enter()` 에서 `g_mode.set_supported()` 로 매 체류마다 다시 건다.
 
 헤드 수·게이트는 ONNX 그래프 안에 있다 — C++ 은 헤드가 몇 개인지 모른다.
 

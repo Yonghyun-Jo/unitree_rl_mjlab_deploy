@@ -256,13 +256,16 @@ static constexpr float VX_MAX_FWD  = 2.5f;   // 전진 상한
 static constexpr float VX_MAX_BWD  = 1.5f;   // 후진 상한(크기)
 static constexpr float KB_MAXVY    = 0.8f;
 static constexpr float KB_MAXW     = 2.0f;
-// 🔴 기는 모드(crawl_cmd_live = mode6) 명령 봉투 = 학습 stage4_mode6_env_cfg.CMD_BASE_VEL
-//    vx(-0.3, 0.5) · vy(-0.3, 0.3) · wz(-1.0, 1.0) (2026-10-28). 위의 mode1 봉투를 그대로 쓰면 풀스틱 전진이 학습의
-//    5배(2.5 m/s)다. 그 모드에선 풀스틱 = 이 봉투의 끝이고, 키보드·GUI·VR 합도 여기서 자른다(g_joystick_base_vel).
-static constexpr float CRAWL_VX_FWD = 0.5f;
-static constexpr float CRAWL_VX_BWD = 0.3f;
-static constexpr float CRAWL_MAXVY  = 0.3f;
-static constexpr float CRAWL_MAXW   = 1.0f;
+// 🔴 모드별 명령 봉투 = 모드 표의 성질(ModeTable.h vx_bwd·vx_fwd·vy_max·wz_max ← config/modes.yaml vel_box
+//    = 그 모드 head 의 학습 CMD_BASE_VEL). 풀스틱 = 그 모드 봉투의 끝이고, 키보드·GUI·VR 합도 여기서 자른다
+//    (g_joystick_base_vel). 기는 모드(6)는 0.3/0.5/0.3/1.0(2026-10-28, 전엔 CRAWL_* 상수), 쭈그려 걷기(9)는
+//    0.5/1.0/0.4/1.0(2026-11-14). 위의 VX_MAX_*·KB_MAX* 는 키보드 누적의 바깥 한계 = mode1 봉투 — 모든 행이 그 안이다.
+static constexpr bool g1_vel_boxes_within_kb_caps() {
+    for (const mode_table::Row& r : mode_table::ROWS)
+        if (r.vx_bwd > VX_MAX_BWD || r.vx_fwd > VX_MAX_FWD || r.vy_max > KB_MAXVY || r.wz_max > KB_MAXW) return false;
+    return true;
+}
+static_assert(g1_vel_boxes_within_kb_caps(), "modes.yaml vel_box 가 키보드 누적 한계(VX_MAX_*·KB_MAX*)보다 넓다 — 끝까지 못 민다");
 // vx 전용 비대칭 클램프. 이 함수 밖에서 vx 를 clamp 하지 말 것(대칭으로 새기 쉽다).
 static inline float clamp_vx(float v) { return std::clamp(v, -VX_MAX_BWD, VX_MAX_FWD); }
 
@@ -593,25 +596,17 @@ static std::array<float, 3> g_joystick_base_vel(isaaclab::ManagerBasedRLEnv* env
         // deadzone: a real pad always exists (data.joystick != null); centered-stick drift
         // would otherwise ADD to the GUI/keyboard command and make the robot judder.
         auto dz = [](float v, float d) { return std::abs(v) < d ? 0.0f : v; };
-        // 풀스틱 = 학습 봉투의 끝. vx 는 미는 방향에 따라 스케일이 다르다(전진 2.5 / 후진 1.5).
+        // 풀스틱 = 그 모드 학습 봉투의 끝(표의 vel_box). vx 는 미는 방향에 따라 스케일이 다르다(mode1 전진 2.5 / 후진 1.5).
+        const mode_table::Row& R = g_mode.row();
         const float sx = dz(joy->ly(), DEAD);
-        if (g_mode.row().crawl_cmd_live) {               // 기는 모드: 풀스틱 = 그 모드의 학습 봉투 끝
-            jx =  sx * (sx >= 0.0f ? CRAWL_VX_FWD : CRAWL_VX_BWD);
-            jy = -CRAWL_MAXVY * dz(joy->lx(), DEAD);
-            jw = -CRAWL_MAXW  * dz(joy->rx(), DEAD);
-        } else {
-            jx =  sx * (sx >= 0.0f ? VX_MAX_FWD : VX_MAX_BWD);
-            jy = -KB_MAXVY * dz(joy->lx(), DEAD);
-            jw = -KB_MAXW  * dz(joy->rx(), DEAD);
-        }
+        jx =  sx * (sx >= 0.0f ? R.vx_fwd : R.vx_bwd);
+        jy = -R.vy_max * dz(joy->lx(), DEAD);
+        jw = -R.wz_max * dz(joy->rx(), DEAD);
     }
-    if (g_mode.row().crawl_cmd_live)
-        return { std::clamp(g_kb_vx + jx, -CRAWL_VX_BWD, CRAWL_VX_FWD),
-                 std::clamp(g_kb_vy + jy, -CRAWL_MAXVY, CRAWL_MAXVY),
-                 std::clamp(g_kb_wz + jw, -CRAWL_MAXW, CRAWL_MAXW) };
-    return { clamp_vx(g_kb_vx + jx),
-             std::clamp(g_kb_vy + jy, -KB_MAXVY, KB_MAXVY),
-             std::clamp(g_kb_wz + jw, -KB_MAXW, KB_MAXW) };
+    const mode_table::Row& R = g_mode.row();
+    return { std::clamp(g_kb_vx + jx, -R.vx_bwd, R.vx_fwd),
+             std::clamp(g_kb_vy + jy, -R.vy_max, R.vy_max),
+             std::clamp(g_kb_wz + jw, -R.wz_max, R.wz_max) };
 }
 
 Eigen::Quaternionf robot_quat_w(isaaclab::ManagerBasedRLEnv* env)
@@ -1062,10 +1057,10 @@ State_Mimic::State_Mimic(int state_mode, std::string state_string)
             }
             ms.push_back(m);
         }
-        // 폴백 = 표의 첫 행. 그 행이 없는 «한 skill 슬롯» 은 첫 모드가 직립 버튼(mode5_cmd_live)을 가질 때만
-        // 받는다(ModeRuntime.h slot_fallback_mode, 2026-11-03).
+        // 폴백 = 표의 첫 행. 그 행이 없는 «한 skill 슬롯» 은 첫 모드가 스스로 서는 명령(직립 버튼 mode5_cmd_live ·
+        // 명령만으로 서서 걷기)을 가질 때만 받는다(ModeRuntime.h slot_fallback_mode, 2026-11-03 · 11-14).
         if (g1::slot_fallback_mode(ms) == 0) {
-            spdlog::critical("[mode] 슬롯 '{}' 의 modes: 에 폴백 모드 {} 가 없고, 첫 모드도 스스로 서는 명령(자세 버튼)이 없다 "
+            spdlog::critical("[mode] 슬롯 '{}' 의 modes: 에 폴백 모드 {} 가 없고, 첫 모드도 스스로 서는 명령(자세 버튼·서서 걷기)이 없다 "
                              "— qd 안전 래치를 조작자가 풀 수 없다 (rules/ADDING_A_MODE.md 함정 (a))",
                              slot_name, G1_FALLBACK_MODE);
             die_startup();
@@ -1077,10 +1072,15 @@ State_Mimic::State_Mimic(int state_mode, std::string state_string)
         std::string s; for (int m : slot_modes_) s += std::to_string(m) + " ";
         spdlog::info("[mode] {} (슬롯 '{}') 이 아는 모드: {}  — 거는 것은 enter()",
                      state_string, slot_name, s);
-        if (fallback_mode_ != G1_FALLBACK_MODE)
+        if (fallback_mode_ != G1_FALLBACK_MODE && mode_table::row(fallback_mode_).mode5_cmd_live)
             spdlog::warn("[mode] 슬롯 '{}' 은 mode{} 가 없는 한 skill 슬롯 — 안전 폴백 = mode{} «{}» "
                          "(체류는 직립 버튼으로 시작 · qd_warn 은 직립 버튼, 직립 유지에 도착하면 풀린다)",
                          slot_name, G1_FALLBACK_MODE, fallback_mode_, m5::PRESETS[m5::ENTER_PRESET].name);
+        else if (fallback_mode_ != G1_FALLBACK_MODE)
+            spdlog::warn("[mode] 슬롯 '{}' 은 mode{} 가 없는 한 skill 슬롯 — 안전 폴백 = mode{} «{}» "
+                         "(명령만으로 서서 걷는 모드 · 체류는 이 모드로 시작 · qd_warn 은 키 '{}')",
+                         slot_name, G1_FALLBACK_MODE, fallback_mode_, mode_table::row(fallback_mode_).name,
+                         mode_table::row(fallback_mode_).key);
     }
     env = std::make_unique<isaaclab::ManagerBasedRLEnv>(
         dcfg,
@@ -1917,8 +1917,8 @@ void State_Mimic::enter()
                                              qd_now, qd_j, jname(qd_j), js_qd_warn_, js_over_ticks_);
                                 g1::SafetyLog::shared().event("qd_warn", qd_j, jname(qd_j), qd_now, js_qd_warn_, "-> 직립 버튼 강제");
                             } else {
-                                spdlog::warn("[safety] qd_warn LATCHED  |qd|={:.2f} rad/s @ {} {} (warn {:.1f} 을 {}틱 연속 초과) -> 폴백 모드 강제. 복귀=키 '1'",
-                                             qd_now, qd_j, jname(qd_j), js_qd_warn_, js_over_ticks_);
+                                spdlog::warn("[safety] qd_warn LATCHED  |qd|={:.2f} rad/s @ {} {} (warn {:.1f} 을 {}틱 연속 초과) -> 폴백 모드 강제. 복귀=키 '{}'",
+                                             qd_now, qd_j, jname(qd_j), js_qd_warn_, js_over_ticks_, fb_row.key);
                                 g1::SafetyLog::shared().event("qd_warn", qd_j, jname(qd_j), qd_now, js_qd_warn_, "-> 폴백 모드 강제");
                             }
                         }

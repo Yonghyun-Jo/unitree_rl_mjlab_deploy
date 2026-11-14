@@ -50,7 +50,7 @@ for t in test_height_estimator test_motion_preview test_safety_policy; do   # Ei
 done
 [ -f test_no_mode_ordinals.sh ] && { bash test_no_mode_ordinals.sh && echo "ok   no_mode_ordinals" || { echo "FAIL no_mode_ordinals"; fail=1; }; }
 # shm 바이트 배치(C++ 구조체 ↔ python FMT) + policy_slot push 게이트 + 헤드리스 도구의 t=0 판정 — 표준 라이브러리만 쓴다(uv 불필요)
-for t in test_gui_shm_layout test_status_shm_layout test_vr_shm_layout test_policy_slot_gate test_headless_pre_t0 test_masked_gui_posture_rows test_gui_clip_order; do
+for t in test_gui_shm_layout test_status_shm_layout test_vr_shm_layout test_policy_slot_gate test_headless_pre_t0 test_masked_gui_posture_rows test_gui_clip_order test_slot_fallback_mirror; do
   [ -f $t.py ] && { python3 $t.py >"$OUT/$t.out" 2>&1 && echo "ok   $t" || { echo "FAIL $t"; tail -5 "$OUT/$t.out"; fail=1; }; }
 done
 
@@ -59,10 +59,13 @@ done
 # 아예 없다. 거기서 실패로 치면 배포 전 점검이 통째로 빨개지므로, 없으면 skip 하고 통과시킨다
 # (없다는 사실은 줄로 남는다). 생성기 자체의 «파일 없음 = 실패» 거동은 그대로 둔다 — 존재 판정은
 # 여기, 실행은 저기.
+# 모드 표의 학습 쪽 원장은 표의 «모든 행» 을 가진 워크트리다 — 생성기 기본값(DEFAULT_MJLAB)과 같은 곳.
+#   2026-11-14: mode9(쭈그려 걷기)가 생겨 crouch_skill 로 옮겼다. 아래 다른 생성기(mode5 프리셋 등)의 원장 MJLAB 과 별개다.
 MJLAB="${G1_MJLAB:-$HOME/mjlab1.4/mjlab_g1_mode45}"
-if [ -f "$MJLAB/src/mjlab_g1_motion/mode_spec.py" ] \
+MODE_SPEC_MJLAB="${G1_MODE_SPEC_MJLAB:-$HOME/mjlab1.4/mjlab_g1_crouch}"
+if [ -f "$MODE_SPEC_MJLAB/src/mjlab_g1_motion/mode_spec.py" ] \
    && command -v python3 >/dev/null 2>&1 && python3 -c "import yaml" >/dev/null 2>&1; then
-  if python3 ../../../scripts/gen_mode_table_header.py --check --mjlab "$MJLAB" >"$OUT/gen.out" 2>&1
+  if python3 ../../../scripts/gen_mode_table_header.py --check --mjlab "$MODE_SPEC_MJLAB" >"$OUT/gen.out" 2>&1
   then echo "ok   mode_table_generated"
   else echo "FAIL mode_table_generated"; tail -5 "$OUT/gen.out"; fail=1
   fi

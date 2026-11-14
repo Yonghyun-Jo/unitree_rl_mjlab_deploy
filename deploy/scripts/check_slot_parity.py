@@ -263,11 +263,16 @@ def _extract_truth(src, out):
         res["foot_gen_defaults"] = None
         res["foot_gen_defaults_error"] = repr(e)[:200]
     st = {}
-    for m in (1, 2, 3, 4, 5, 6):
+    for m in range(1, 10):
         try:
             M = _il.import_module("mjlab_g1_motion.tasks.stage4_mode%d_env_cfg" % m)
-            st[str(m)] = dict(present=True, has_foot_gen=hasattr(M, "FOOT_GEN"),
-                              FOOT_GEN=js(getattr(M, "FOOT_GEN", None)), CMD_BASE_VEL=js(getattr(M, "CMD_BASE_VEL", None)))
+            # 그 모드 전용 이름이 있으면 그것 — stage4_mode9 는 mode1 의 FOOT_GEN·CMD_BASE_VEL 을 import 해 두고
+            # 자기 값은 FOOT_GEN_M9·CMD_BASE_VEL_M9 로 env 에 건다(add_cmd_conditioned_events). 없으면 종전 이름.
+            fg_n = "FOOT_GEN_M%d" % m if hasattr(M, "FOOT_GEN_M%d" % m) else "FOOT_GEN"
+            cb_n = "CMD_BASE_VEL_M%d" % m if hasattr(M, "CMD_BASE_VEL_M%d" % m) else "CMD_BASE_VEL"
+            st[str(m)] = dict(present=True, has_foot_gen=hasattr(M, fg_n),
+                              FOOT_GEN=js(getattr(M, fg_n, None)), CMD_BASE_VEL=js(getattr(M, cb_n, None)),
+                              FOOT_GEN_name=fg_n, CMD_BASE_VEL_name=cb_n)
         except Exception as e:                                # noqa: BLE001 — base commit 에는 없을 수 있다
             st[str(m)] = dict(present=False, error=repr(e)[:200])
     res["stage4"] = st
@@ -467,21 +472,12 @@ def cpp_facts():
         if t:
             regs |= set(re.findall(r"REGISTER_OBSERVATION\((\w+)\)", t))
     f["registered"] = regs
-    caps = {}
+    # 명령 봉투는 C++ 상수가 아니라 모드 표 행의 vel_box 에서 읽는다(아래 mode_rows, 2026-11-14).
     if sm:
-        for k in ("VX_MAX_FWD", "VX_MAX_BWD", "KB_MAXVY", "KB_MAXW"):
-            m = re.search(r"static constexpr float %s\s*=\s*([0-9.]+)f?;" % k, sm)
-            caps[k] = float(m.group(1)) if m else None
-        crawl = {}
-        for k in ("CRAWL_VX_FWD", "CRAWL_VX_BWD", "CRAWL_MAXVY", "CRAWL_MAXW"):   # 기는 모드 봉투 (기능 mode6_crawl)
-            m = re.search(r"static constexpr float %s\s*=\s*([0-9.]+)f?;" % k, sm)
-            crawl[k] = float(m.group(1)) if m else None
-        f["crawl_caps"] = crawl
         m = re.search(r'n\["source"\]\s*\?\s*n\["source"\]\.as<std::string>\(\)\s*:\s*"(\w+)"', sm)
         f["gait_source_default"] = m.group(1) if m else None
         m = re.search(r"REGISTER_OBSERVATION\(command_mask\)\s*\{(.*?)\n\}", sm, re.S)
         f["command_mask_body"] = m.group(1) if m else None
-    f["caps"] = caps
     if ob:
         m = re.search(r"REGISTER_OBSERVATION\(last_action\)\s*\{(.*?)\n\}", ob, re.S)
         f["last_action_body"] = m.group(1) if m else None
@@ -489,12 +485,16 @@ def cpp_facts():
     if mt:
         for m in re.finditer(r'\{(\d+),\s*"(\w+)",\s*\'(.)\',\s*\{\{([^}]*)\}\},\s*'
                              r'(true|false),\s*(true|false),\s*(true|false),\s*(true|false),\s*(true|false),\s*'
-                             r'(true|false),\s*(true|false),\s*RefSource::(\w+),\s*FootZ::(\w+),[^"]*"(\w+)"\}', mt):
+                             r'(true|false),\s*(true|false),\s*RefSource::(\w+),\s*FootZ::(\w+),\s*'
+                             r'(true|false),\s*(true|false),\s*Safety::(\w+),\s*Exit::(\w+),\s*'
+                             r'([0-9.]+)f,\s*([0-9.]+)f,\s*([0-9.]+)f,\s*([0-9.]+)f,\s*"(\w+)"\}', mt):
             g = m.groups()
-            rows[int(g[0])] = dict(name=g[1], bits=[float(x.strip().rstrip("f")) for x in g[3].split(",")],
+            rows[int(g[0])] = dict(name=g[1], key=g[2], bits=[float(x.strip().rstrip("f")) for x in g[3].split(",")],
                                    track_upper=g[4] == "true", track_lower=g[5] == "true",
-                                   base_vel_live=g[6] == "true", crawl_cmd_live=g[10] == "true",
-                                   foot_z=g[12], gait_key=g[13])
+                                   base_vel_live=g[6] == "true", mode5_cmd_live=g[9] == "true",
+                                   crawl_cmd_live=g[10] == "true", ref_source=g[11], foot_z=g[12],
+                                   safety=g[15], exit=g[16],
+                                   vel_box=[float(g[17]), float(g[18]), float(g[19]), float(g[20])], gait_key=g[21])
     f["mode_rows"] = rows
     known = None
     if df:
@@ -1033,52 +1033,38 @@ def check_slot(slot_root, known_path=KNOWN_DEFAULT):
                            for m in head_modes),
                 " · ".join("mode%d %s" % (m, _fmt((rows_mt.get(m) or {}).get("bits", [])[:2])) for m in head_modes),
                 V_FAIL if probs else v, " · ".join(probs + ([note] if note else [])))
-    caps = cf.get("caps") or {}
-    for m in (1, 2):
-        if m not in head_modes or not (rows_mt.get(m) or {}).get("base_vel_live"):
+    # 명령 봉투 — 모드마다 «조이스틱 끝 = 그 head 의 학습 범위 끝». 배포 = 모드 표의 vel_box(ModeTable.h 행,
+    # 2026-11-14 부터 — 그 전엔 mode1 공통 상수 VX_MAX_*·KB_MAX* 와 기는 모드 CRAWL_* 상수). 학습 = 그 head commit 의
+    # stage4_modeN CMD_BASE_VEL(모드 전용 이름 CMD_BASE_VEL_M<N> 이 있으면 그것). mode1·2 는 head 가 있으면 늘,
+    # 다른 모드는 슬롯이 내놓을 때만(종전 기는 모드 규칙 그대로).
+    offered = [int(x) for x in ((dep or {}).get("modes") or [])]
+    names_c = [c[0] for c in contract]
+    crawl_modes = [m for m in head_modes if m in offered and (rows_mt.get(m) or {}).get("crawl_cmd_live")]
+    for m in sorted(head_modes):
+        row = rows_mt.get(m) or {}
+        if not row.get("base_vel_live") or (m not in (1, 2) and m not in offered):
             continue
         rid = "cmd.mode%d" % m
         t = truths.get("mode%d" % m)
-        cb = (((t or {}).get("stage4") or {}).get(str(m)) or {}).get("CMD_BASE_VEL")
-        if not cb or None in caps.values() or not caps:
-            rep.add(G, rid, "mode%d 명령 범위 (조이스틱 끝 = 학습 범위의 끝)" % m, _fmt(cb), _fmt(caps), V_FAIL,
-                    "학습 CMD_BASE_VEL 또는 C++ 상한을 못 읽음")
+        st4 = (((t or {}).get("stage4") or {}).get(str(m)) or {})
+        cb = st4.get("CMD_BASE_VEL")
+        box = row.get("vel_box")
+        what = "mode%d 명령 범위 (조이스틱 끝 = 그 head 의 학습 범위 끝)" % m
+        if not cb or not box:
+            rep.add(G, rid, what, _fmt(cb), _fmt(box), V_FAIL, "학습 CMD_BASE_VEL 또는 ModeTable.h 의 vel_box 를 못 읽음")
             continue
-        dvs = {"vx": [-caps["VX_MAX_BWD"], caps["VX_MAX_FWD"]], "vy": [-caps["KB_MAXVY"], caps["KB_MAXVY"]],
-               "wz": [-caps["KB_MAXW"], caps["KB_MAXW"]]}
+        dvs = {"vx": [-box[0], box[1]], "vy": [-box[2], box[2]], "wz": [-box[3], box[3]]}
         tvs = {"vx": cb.get("vx_range"), "vy": cb.get("vy_range"), "wz": cb.get("wz_range")}
         mism = [(k, tvs[k], dvs[k]) for k in ("vx", "vy", "wz") if not _same(tvs[k], dvs[k])]
         rep.row_train[rid] = dict(tvs)
         v, note = judge_mismatches(rid, mism, known, used)
-        rep.add(G, rid, "mode%d 명령 범위 (조이스틱 끝 = 학습 범위의 끝)" % m,
-                "stage4_mode%d CMD_BASE_VEL vx %s vy %s wz %s @%s" % (m, _fmt(tvs["vx"]), _fmt(tvs["vy"]), _fmt(tvs["wz"]),
-                                                                  _short((t or {}).get("commit"))),
-                "C++ vx %s vy %s wz %s (모드 공통)" % (_fmt(dvs["vx"]), _fmt(dvs["vy"]), _fmt(dvs["wz"])), v, note)
+        rep.add(G, rid, what,
+                "stage4_mode%d %s vx %s vy %s wz %s @%s" % (m, st4.get("CMD_BASE_VEL_name", "CMD_BASE_VEL"), _fmt(tvs["vx"]),
+                                                          _fmt(tvs["vy"]), _fmt(tvs["wz"]), _short((t or {}).get("commit"))),
+                "ModeTable.h mode%d vel_box vx %s vy %s wz %s" % (m, _fmt(dvs["vx"]), _fmt(dvs["vy"]), _fmt(dvs["wz"])), v, note)
 
-    # 기는 모드(mode6) — 슬롯이 내놓을 때만. ① 명령 봉투 = 그 head 의 stage4_mode6 CMD_BASE_VEL ② 사지 높이 칸을 켜는
-    # 모드 = 학습 limb_z_live (배포는 crawl_cmd_live 행에서 LUT 를 돈다) ③ LimbLut.h 의 표 = 그 head commit 의 limb_lut_data.
-    offered = [int(x) for x in ((dep or {}).get("modes") or [])]
-    names_c = [c[0] for c in contract]
-    crawl_modes = [m for m in head_modes if m in offered and (rows_mt.get(m) or {}).get("crawl_cmd_live")]
-    ccaps = cf.get("crawl_caps") or {}
-    for m in crawl_modes:
-        rid = "cmd.mode%d" % m
-        t = truths.get("mode%d" % m)
-        cb = (((t or {}).get("stage4") or {}).get(str(m)) or {}).get("CMD_BASE_VEL")
-        if not cb or not ccaps or None in ccaps.values():
-            rep.add(G, rid, "mode%d 명령 범위 (기는 모드 봉투)" % m, _fmt(cb), _fmt(ccaps), V_FAIL,
-                    "학습 CMD_BASE_VEL 또는 C++ CRAWL_* 상한을 못 읽음")
-        else:
-            dvs = {"vx": [-ccaps["CRAWL_VX_BWD"], ccaps["CRAWL_VX_FWD"]], "vy": [-ccaps["CRAWL_MAXVY"], ccaps["CRAWL_MAXVY"]],
-                   "wz": [-ccaps["CRAWL_MAXW"], ccaps["CRAWL_MAXW"]]}
-            tvs = {"vx": cb.get("vx_range"), "vy": cb.get("vy_range"), "wz": cb.get("wz_range")}
-            mism = [(k, tvs[k], dvs[k]) for k in ("vx", "vy", "wz") if not _same(tvs[k], dvs[k])]
-            rep.row_train[rid] = dict(tvs)
-            v, note = judge_mismatches(rid, mism, known, used)
-            rep.add(G, rid, "mode%d 명령 범위 (기는 모드 봉투 = 그 head 의 학습 범위)" % m,
-                    "stage4_mode%d CMD_BASE_VEL vx %s vy %s wz %s @%s" % (m, _fmt(tvs["vx"]), _fmt(tvs["vy"]), _fmt(tvs["wz"]),
-                                                                      _short((t or {}).get("commit"))),
-                    "C++ CRAWL vx %s vy %s wz %s" % (_fmt(dvs["vx"]), _fmt(dvs["vy"]), _fmt(dvs["wz"])), v, note)
+    # 기는 모드(mode6) — 슬롯이 내놓을 때만. ① 사지 높이 칸을 켜는 모드 = 학습 limb_z_live (배포는 crawl_cmd_live 행에서
+    # LUT 를 돈다) ② LimbLut.h 의 표 = 그 head commit 의 limb_lut_data. (명령 봉투는 위 cmd.modeN 이 본다.)
     if crawl_modes or "limb_z" in names_c:
         reqs_c = (dep or {}).get("requires") or []
         bt = base_t or {}
@@ -1143,9 +1129,7 @@ def check_slot(slot_root, known_path=KNOWN_DEFAULT):
         rep.add(G, "gait.reader", "FOOT_GEN 판독기 두 벌이 같은 값을 읽는가 (계측기 자기검증)",
                 "import (그 commit 의 cfg 모듈)", "stage_candidates.foot_gen_at (META gait_parity 를 쓴 판독기)",
                 V_PASS if ok_ else V_FAIL, " · ".join(diff_) if diff_ else ("" if fg_sc else "foot_gen_at 이 아무것도 못 읽었다"))
-    for m in (1, 2):
-        if m not in head_modes:
-            continue
+    for m in sorted(head_modes):                      # 발 생성기를 쓰는 모드 전부(표 foot_z == Gen — 1·2·9)
         row = rows_mt.get(m) or {}
         if row.get("foot_z") != "Gen":
             continue
