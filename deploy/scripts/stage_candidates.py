@@ -508,11 +508,22 @@ def render_multihead_yaml(tmpl_text, cand, slot, cfg, fg_train, obs_lines, clip_
     if clip_names and "clip_list" not in have:
         add.append("  - clip_list         # 🔴 clips: 목록. 옛 바이너리는 조용히 무시하고 config.yaml 의 클립만 보인다\n")
     if 1 not in modes and "slot_fallback" not in have:
-        add.append("  - slot_fallback     # 🔴 mode1 없는 한 skill 슬롯 — 안전 폴백 = 첫 모드의 직립 버튼. 옛 바이너리는 기동 거부\n")
+        add.append("  - slot_fallback     # 🔴 mode1 없는 한 skill 슬롯 — 안전 폴백 = 첫 모드(직립 버튼 · 명령만으로 서서 걷기). 옛 바이너리는 기동 거부\n")
     if 6 in modes and "mode6_crawl" not in have:
         add.append("  - mode6_crawl       # 🔴 기는 모드: 사지 LUT · 그 모드의 명령 봉투 · 네발에서만 진입. 옛 바이너리는 사지 칸 0\n")
     text = text[:m.end()] + "".join(add) + text[m.end():]
-    text, n = re.subn(r"^modes: \[[^\]]*\]", "modes: [%s]" % ", ".join(str(x) for x in modes), text, count=1, flags=re.M)
+    # modes: 줄과 바로 위 설명 주석(템플릿 슬롯의 모드 설명)을 이 슬롯 기준으로
+    import check_slot_parity as csp
+    rows_ = csp.cpp_facts().get("mode_rows") or {}
+    fb = slot_fallback_mode(modes)
+    fr = rows_.get(fb) or {}
+    kind = ("표의 첫 행 — qd 안전 래치를 풀 모드" if fb == min(rows_ or {1: 0}) else
+            "직립 버튼(자세 모드)" if fr.get("mode5_cmd_live") else "명령만으로 서서 걷는 모드")
+    desc = ["# 이 슬롯(ONNX)이 아는 모드 = %s (%s). 안전 폴백 = mode%d «%s» (%s)."
+            % (modes, " · ".join("%d %s" % (m, (rows_.get(m) or {}).get("name", "?")) for m in modes), fb, fr.get("name", "?"), kind),
+            "# ONNX 안의 다른 모드 칸(head 없음 = 학습 안 한 base)은 이 슬롯이 내놓지 않는다 — 그 키는 «이 슬롯이 모르는 모드» 로 거부."]
+    text, n = re.subn(r"^(?:#[^\n]*\n)*modes: \[[^\]]*\]", lambda _m: "\n".join(desc) + "\nmodes: [%s]" % ", ".join(str(x) for x in modes),
+                      text, count=1, flags=re.M)
     if n != 1:
         raise RuntimeError("템플릿 deploy.yaml 에 `modes: [...]` 줄이 없다")
     # observations: 블록 통째 교체 (다음 최상위 줄 전까지)
