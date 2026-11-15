@@ -138,16 +138,24 @@ State_SuperMimic::State_SuperMimic(int state_mode, std::string state_string)
 : FSMState(state_mode, state_string)
 {
     auto cfg = param::config["FSM"][state_string];
-    // 슬롯 고르기 — 파일을 안 고치고 A/B/C 를 바꾼다(G1_POLICY_SLOT 과 같은 방식, 이 상태 전용 변수).
-    std::string slot_name;
-    std::string policy_cfg = cfg["policy_dir"].as<std::string>();
-    if (const char* env_slot = std::getenv("G1_SMIMIC_SLOT")) {
-        if (*env_slot) {
-            slot_name = env_slot;
-            policy_cfg = (trim_sep(policy_cfg).parent_path() / slot_name).string() + "/";
-            spdlog::warn("[smimic] G1_SMIMIC_SLOT='{}' -> {} (config.yaml 대신 이것을 쓴다)", slot_name, policy_cfg);
-        }
+    // 🔴 이 상태는 «G1_SMIMIC_SLOT 을 줬을 때만» 켜진다(런처 --smimic). 안 주면 아무것도 읽지 않는다 — ONNX 세션 · 클립 ·
+    //    스레드 · 검사 0. 이유: SuperMimic 가중치는 git 에 없어 로봇에 따로 보내는데, 여기서 무조건 읽으면 가중치가 없는
+    //    기계에서 g1_ctrl 전체(= mode 1~9 실행까지)가 기동을 거부한다. 기존 실행 경로는 이 상태가 없는 것과 같아야 한다.
+    //    꺼져 있을 때 키 u 로 들어오면 한 줄 알리고 FixStand 로 되돌아간다(명령·gain 을 건드리지 않는다).
+    const char* env_slot = std::getenv("G1_SMIMIC_SLOT");
+    if (!env_slot || !*env_slot) {
+        disabled_ = true;
+        spdlog::info("[smimic] 꺼짐 — G1_SMIMIC_SLOT 이 없다(런처 --smimic <슬롯> 으로 켠다). 아무것도 싣지 않는다");
+        this->registered_checks.clear();   // 조이스틱·키보드 전이도 필요 없다 — 들어오면 곧바로 FixStand 로
+        this->registered_checks.emplace_back(std::make_pair([]()->bool{ return true; }, FSMStringMap.right.at("FixStand")));
+        return;
     }
+    // 슬롯 고르기 — 파일을 안 고치고 A/B/C 를 바꾼다(G1_POLICY_SLOT 과 같은 방식, 이 상태 전용 변수).
+    // config.yaml 의 policy_dir 은 «슬롯들이 있는 부모 폴더» 를 알려 주는 데만 쓴다.
+    std::string slot_name = env_slot;
+    std::string policy_cfg = cfg["policy_dir"].as<std::string>();
+    policy_cfg = (trim_sep(policy_cfg).parent_path() / slot_name).string() + "/";
+    spdlog::warn("[smimic] G1_SMIMIC_SLOT='{}' -> {}", slot_name, policy_cfg);
     {
         std::filesystem::path probe = policy_cfg;
         if (probe.is_relative()) probe = param::proj_dir / probe;
@@ -323,6 +331,11 @@ void State_SuperMimic::load_safety_cfg(const YAML::Node& s)
 
 void State_SuperMimic::enter()
 {
+    if (disabled_) {   // 꺼짐: lowcmd(직전 상태의 명령·gain)를 그대로 둔 채 다음 틱에 FixStand 로 돌아간다
+        printf("\r\n[smimic] 꺼져 있다 — 런처에 --smimic <슬롯> 을 줘야 켜진다. FixStand 로 되돌아간다\r\n");
+        fflush(stdout);
+        return;
+    }
     for (int i = 0; i < (int)env->robot->data.joint_stiffness.size(); i++)
     {
         lowcmd->msg_.motor_cmd()[i].kp() = env->robot->data.joint_stiffness[i];
@@ -560,6 +573,7 @@ void State_SuperMimic::enter()
 
 void State_SuperMimic::run()
 {
+    if (disabled_) return;
     std::vector<float> action;
     if (first_step_done_.load()) {
         action = env->action_manager->processed_actions();   // = raw*scale + offset (목표 관절 각)
@@ -600,6 +614,7 @@ void State_SuperMimic::run()
 
 void State_SuperMimic::exit()
 {
+    if (disabled_) return;
     policy_thread_running = false;
     if (policy_thread.joinable()) policy_thread.join();
     // 다음 상태(FixStand)는 «마지막으로 명령한 q» 에서 출발해 선 자세로 잇는다. 이 정책의 목표는 관절 한계 밖일 수

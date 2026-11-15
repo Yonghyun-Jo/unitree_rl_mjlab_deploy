@@ -15,7 +15,8 @@
 //
 // # 슬롯
 //   config/policy/supermimic/<slot>/{exported/policy.onnx, params/deploy.yaml, params/clips/*.npz}
-//   G1_SMIMIC_SLOT=<slot> 이면 config.yaml 의 policy_dir 대신 그 슬롯(같은 부모 폴더).
+//   🔴 G1_SMIMIC_SLOT=<slot>(런처 --smimic) 을 줬을 때만 켜진다. 안 주면 이 상태는 아무것도 읽지 않는다 —
+//      가중치가 없는 기계에서도 기존 실행(mode 1~9)이 그대로 뜬다. config.yaml 의 policy_dir 은 부모 폴더만 알려 준다.
 #include "FSM/State_RLBase.h"
 #include "JointSafety.h"
 #include "ImuCal.h"
@@ -46,6 +47,7 @@ public:
 
 private:
     std::unique_ptr<isaaclab::ManagerBasedRLEnv> env;
+    bool disabled_ = false;   // G1_SMIMIC_SLOT 이 없으면 true — 아무것도 싣지 않고, 들어오면 FixStand 로 되돌아간다
     std::string slot_name_;
     std::vector<Clip> clips_;
     float blend_min_s_ = 1.0f, blend_max_s_ = 4.0f, blend_avg_speed_ = 0.6f;
