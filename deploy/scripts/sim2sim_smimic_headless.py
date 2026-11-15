@@ -35,6 +35,8 @@ def main():
     ap.add_argument("--display", default=":97")
     ap.add_argument("--hold", type=float, default=4.0, help="클립이 끝난 뒤 끝 자세로 서 있는 시간 [s]")
     ap.add_argument("--no-home", action="store_true", help="클립 사이에 h(기본 자세)를 누르지 않는다 — 거부되는지 볼 때")
+    ap.add_argument("--interrupt", type=float, default=None,
+                    help="재생을 시작하고 이 초 뒤에 h 를 누른다(이음 구간 포함) — 재생 도중 멈추기가 안전한지 볼 때")
     a = ap.parse_args()
     if a.display == ":99":
         print("🔴 :99 는 예약 브라우저 전용"); return 1
@@ -137,7 +139,7 @@ def main():
             while sel != tgt:
                 key("]", "고르기"); sel = (sel + 1) % len(order); time.sleep(0.4)
             key("g", "재생 «%s» (%.1f s)" % (c, dur[c]))
-            t_end = time.time() + 4.5 + dur[c] + a.hold
+            t_end = time.time() + (a.interrupt if a.interrupt is not None else 4.5 + dur[c] + a.hold)
             while time.time() < t_end and not left_state() and ctl.poll() is None:
                 time.sleep(0.2)
             if left_state() or ctl.poll() is not None:

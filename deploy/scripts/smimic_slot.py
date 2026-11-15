@@ -5,6 +5,7 @@
       export 폴더 = 학습 쪽 export 도구가 쓴 것(policy.onnx · contract.json · golden.npz).
       슬롯에 exported/policy.onnx · params/deploy.yaml · params/clips/*.npz · ONNX_META.json 을 쓴다.
       gain · 기본 자세 · action scale · 관측 계약은 contract.json(= ONNX metadata)에서 온다 — 손으로 적지 않는다.
+  smimic_slot.py sim2sim <slot> --summary "판정 한 줄" [--memo "측정 전부"]     sim2sim 결과를 ONNX_META.json 에 적는다
   smimic_slot.py list
   smimic_slot.py push [<slot>…] [--dry-run]      로봇으로 rsync (무게 = exported/ · params/clips/, git 에 없다)
 
@@ -146,11 +147,33 @@ def cmd_make(a):
         "requires": ["obs_contract", "safety_per_joint", "smimic_ref_stream"],
         "verify": {},
     }
+    # onnxruntime 대조·추론 시간(학습 쪽 verify_onnx.py 가 export 폴더에 쓴다). 있으면 온보드 판정 근거로 싣는다.
+    vo = os.path.join(exp, "verify_onnx.json")
+    if os.path.exists(vo):
+        v = json.load(open(vo))
+        meta["export_check"] = v
+        meta["stream_mb_per_inference"] = meta["onnx_mb"]            # 추론 한 번에 가중치를 한 번 훑는다(샘플링 스텝 없음)
+        meta["bandwidth_gb_s_at_50hz"] = round(meta["onnx_mb"] * 50 / 1000.0, 2)
+        meta["deployable_on_orin_nx"] = bool(v["x86_1thread_ms_median"] < 1.0)
+        meta["deployable_reason"] = ("x86 1스레드 %.2f ms (< 1 ms 🟢, Orin 은 ≈3.4배 추정) · 50 Hz 에 %.2f GB/s (CPU 1코어 ≈12 GB/s)"
+                                     % (v["x86_1thread_ms_median"], meta["onnx_mb"] * 50 / 1000.0))
     old = os.path.join(slot, "ONNX_META.json")
-    if os.path.exists(old):   # 판정 기록(verify)은 다시 만들어도 남긴다
-        meta["verify"] = json.load(open(old)).get("verify", {})
+    if os.path.exists(old):   # 판정 기록(verify · sim2sim)은 다시 만들어도 남긴다
+        prev = json.load(open(old))
+        meta["verify"] = prev.get("verify", {})
+        if "sim2sim" in prev:
+            meta["sim2sim"] = prev["sim2sim"]
     json.dump(meta, open(old, "w"), ensure_ascii=False, indent=1)
     print("슬롯 %s : onnx %.1f MB (md5 %s) · 클립 %d 개 · deploy.yaml · ONNX_META.json" % (a.slot, meta["onnx_mb"], meta["onnx_md5"][:8], len(clip_meta)))
+    return 0
+
+
+def cmd_sim2sim(a):
+    p = os.path.join(ROOT, a.slot, "ONNX_META.json")
+    m = json.load(open(p))
+    m["sim2sim"] = {"summary": a.summary, "memo": a.memo, "at": time.strftime("%Y-%m-%d %H:%M")}
+    json.dump(m, open(p, "w"), ensure_ascii=False, indent=1)
+    print("%s sim2sim: %s" % (a.slot, a.summary))
     return 0
 
 
@@ -200,6 +223,8 @@ def main():
     p.add_argument("--clips", default=os.path.join(ROOT, "clips_261115.yaml"))
     p.add_argument("--summary", default=""); p.add_argument("--note", default=""); p.add_argument("--checkpoint", default="")
     p.set_defaults(fn=cmd_make)
+    p = sub.add_parser("sim2sim"); p.add_argument("slot"); p.add_argument("--summary", required=True); p.add_argument("--memo", default="")
+    p.set_defaults(fn=cmd_sim2sim)
     sub.add_parser("list").set_defaults(fn=cmd_list)
     p = sub.add_parser("push"); p.add_argument("slots", nargs="*"); p.add_argument("--dry-run", action="store_true")
     p.set_defaults(fn=cmd_push)
