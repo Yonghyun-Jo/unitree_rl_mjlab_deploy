@@ -1,0 +1,87 @@
+{
+ "slot": "261115_smimic_A_ph10_320k",
+ "kind": "supermimic",
+ "summary": "SuperMimic A — 논문 판(센서 + 이력 10, DR 셋) 320k",
+ "note": "57 클립(COLMOv2) 학습. 시뮬 평가 228 구간: DR 없음 넘어짐 4 · body 오차 3.5 cm",
+ "run_path": "pieneee-seoul-national-university/supermimic/jet46wfn",
+ "checkpoint": "supermimic_ws/eval_ckpts/ph10_320k (W&B jet46wfn, 320k)",
+ "estimator": "False",
+ "obs_contract": "projected_gravity:3:10,base_ang_vel:3:10,joint_pos:29:10,joint_vel:29:10,actions:29:10,command:580:1,motion_anchor_ori_b:60:1",
+ "obs_contract_version": "smimic1",
+ "onnx_md5": "78e3fe1b53388556efa9eaa4e20de0ec",
+ "onnx_mb": 35.3,
+ "clip_set": "clips_261115.yaml",
+ "clips": [
+  {
+   "name": "walk_inplace",
+   "source": "walk3_subject2",
+   "frames": [
+    45,
+    1065
+   ],
+   "seconds": 20.42
+  },
+  {
+   "name": "walk_fwd",
+   "source": "walk1_subject1",
+   "frames": [
+    60,
+    665
+   ],
+   "seconds": 12.12
+  },
+  {
+   "name": "dance_a",
+   "source": "dance2_subject3",
+   "frames": [
+    335,
+    1395
+   ],
+   "seconds": 21.22
+  },
+  {
+   "name": "dance_b",
+   "source": "dance1_subject1",
+   "frames": [
+    85,
+    655
+   ],
+   "seconds": 11.42
+  },
+  {
+   "name": "jump_small",
+   "source": "jumps1_subject2",
+   "frames": [
+    65,
+    480
+   ],
+   "seconds": 8.32
+  },
+  {
+   "name": "aiming",
+   "source": "aiming1_subject1",
+   "frames": [
+    430,
+    1320
+   ],
+   "seconds": 17.82
+  },
+  {
+   "name": "run_sprint",
+   "source": "sprint1_subject2",
+   "frames": [
+    55,
+    780
+   ],
+   "seconds": 14.52
+  }
+ ],
+ "safety_from": "261114_v1_crouch_roll06_60k",
+ "made_at": "2026-11-15 10:02",
+ "requires": [
+  "obs_contract",
+  "safety_per_joint",
+  "smimic_ref_stream"
+ ],
+ "verify": {}
+}

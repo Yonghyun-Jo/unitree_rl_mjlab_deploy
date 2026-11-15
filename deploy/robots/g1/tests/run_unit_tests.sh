@@ -48,6 +48,11 @@ done
 for t in test_height_estimator test_motion_preview test_safety_policy; do   # Eigen 이 필요한 순수 헤더 테스트 (-Werror=switch 유지)
   [ -f $t.cpp ] && run $t -std=gnu++17 -O2 -Wall -Wextra -Werror=switch -I../include -I/usr/include/eigen3 $t.cpp
 done
+# SuperMimic 참조 열(SuperMimicRef.h): goal 640칸이 학습 env 와 같은가(골든 = gen_smimic_golden.py) + 이음·유지의 성질.
+# 릴리스 빌드와 같은 -O3 -DNDEBUG — Eigen 임시 참조 UB 는 -O3 에서만 드러난다(로봇 g++ 9.4 · Eigen 3.3.7 에서도 이 줄이 돈다).
+for t in test_supermimic_ref; do
+  [ -f $t.cpp ] && run $t -std=gnu++17 -O3 -DNDEBUG -Wall -Wextra -I../include -I/usr/include/eigen3 $t.cpp
+done
 [ -f test_no_mode_ordinals.sh ] && { bash test_no_mode_ordinals.sh && echo "ok   no_mode_ordinals" || { echo "FAIL no_mode_ordinals"; fail=1; }; }
 # shm 바이트 배치(C++ 구조체 ↔ python FMT) + policy_slot push 게이트 + 헤드리스 도구의 t=0 판정 — 표준 라이브러리만 쓴다(uv 불필요)
 for t in test_gui_shm_layout test_status_shm_layout test_vr_shm_layout test_policy_slot_gate test_headless_pre_t0 test_masked_gui_posture_rows test_gui_clip_order test_slot_fallback_mirror; do

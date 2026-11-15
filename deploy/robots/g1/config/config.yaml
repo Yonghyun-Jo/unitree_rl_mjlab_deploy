@@ -16,6 +16,10 @@ FSM:
       id: 6
       type: Mimic
 
+    SuperMimic:          # SuperMimic 범용 추종 정책 (State_SuperMimic — 센서 이력 10 + 미래 참조 10 프레임)
+      id: 7
+      type: SuperMimic
+
 
   Passive:
     transitions:
@@ -42,10 +46,11 @@ FSM:
     transitions:
       Passive: LT + B.on_pressed
       Velocity: RT + A.on_pressed
-    keyboard_transitions:   # p=passive(stop)  v=velocity  m=mimic_masked(직행)
+    keyboard_transitions:   # p=passive(stop)  v=velocity  m=mimic_masked(직행)  u=supermimic
       Passive: p
       Velocity: v
       Mimic_Masked: m
+      SuperMimic: u
 
     kp: [
       100,100,100,150,40,40,
@@ -156,6 +161,15 @@ FSM:
     time_end: 1000.0
     end_state: Mimic_Masked   # 타임아웃 없음(무한 실행) — p/v 누를 때까지 유지. 낙상→Passive는 그대로.
     switch_blend_steps: 50    # mode 전환 crossfade 창(tick @50Hz). 50=1.0s, 25=0.5s, 0=즉시(off). 재컴파일 없이 조절.
+
+  SuperMimic:          # SuperMimic 범용 추종 정책. 키: [ ]=클립 고르기 · g=재생 · h=기본 자세 · p=stop · f=FixStand
+    transitions:
+      Passive: LT + B.on_pressed
+    keyboard_transitions:
+      Passive: p
+      FixStand: f
+    # 슬롯은 G1_SMIMIC_SLOT=<이름> 으로 바꾼다(런처 --smimic). 아래는 그 변수가 없을 때의 기본 슬롯.
+    policy_dir: config/policy/supermimic/261115_smimic_A_ph10_320k/
 
 # ── IMU 장착 편향 보정 ────────────────────────────────────────────────────────
 # 이 정책은 상태추정이 없어 **중력 벡터가 유일한 «어디가 수직인가» 신호**다. IMU 가 δ° 기울어

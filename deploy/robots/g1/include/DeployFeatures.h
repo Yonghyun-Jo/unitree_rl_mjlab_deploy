@@ -70,6 +70,10 @@ inline const std::vector<std::string>& known()
         //   버튼이 있는 mode5)가 된다(ModeRuntime.h slot_fallback_mode). 옛 바이너리는 «modes: 에 폴백 모드가 없다» 로
         //   기동을 거부하지만, 거부 이유가 «재빌드» 로 읽히도록 이름으로도 막는다.
         "slot_fallback",
+        // 2026-11-15: SuperMimic 상태(State_SuperMimic) — 슬롯 deploy.yaml 의 smimic: 블록(클립 구간 목록 · 이음 설정)과
+        //   관측 항 smimic_command(580) · smimic_anchor_ori(60) = 미래 참조 10 프레임(5 프레임 간격). 이 상태가 없는
+        //   바이너리는 config.yaml 의 FSM type 에서 먼저 죽지만, 슬롯 쪽에서도 이름으로 막는다.
+        "smimic_ref_stream",
     };
     return k;
 }

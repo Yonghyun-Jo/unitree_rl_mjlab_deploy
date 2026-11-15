@@ -1,0 +1,16 @@
+# SuperMimic 실기 클립 구간 — smimic_slot.py make 가 읽어 슬롯의 params/clips/*.npz 와 deploy.yaml smimic.clips 를 만든다.
+#   source  = 학습에 쓴 클립(COLMOv2 57 클립, supermimic_ws/data/c2_57/<source>.npz) — 🔴 학습에 없는 클립을 넣지 않는다
+#   start_s · end_s = 그 클립 안의 구간 [s]. 🔴 시작 프레임은 «서서 멈춘» 프레임이어야 한다
+#     (제어기가 기본 자세 → 첫 프레임을 이어 주고, 클립 방향을 로봇 방향에 맞추는 yaw 를 거기서 읽는다).
+#     끝 프레임도 멈춘 프레임이면 끝 자세 유지가 자연스럽다. 아래 구간은 전부 양끝이 정지 프레임이다
+#     (|관절 속도| < 0.6 rad/s · 골반 속도 < 0.12 m/s · 높이 > 0.70 m · 기울기 < 12° 가 0.4 s 이상 — 261115 측정).
+#   순서 = 키 [ ] 로 넘기는 순서.
+source_dir: /home/piene/mjlab1.4/supermimic_ws/data/c2_57
+clips:
+  - {name: walk_inplace, source: walk3_subject2,  start_s: 0.9, end_s: 21.3}   # 제자리 근처 걸음 20.4 s · 범위 0.5×0.2 m · 최고 0.6 m/s
+  - {name: walk_fwd,     source: walk1_subject1,  start_s: 1.2, end_s: 13.3}   # 앞으로 걷기 12.1 s · 4.3 m 전진 · 최고 1.0 m/s
+  - {name: dance_a,      source: dance2_subject3, start_s: 6.7, end_s: 27.9}   # 춤 21.2 s · 범위 0.6×0.8 m
+  - {name: dance_b,      source: dance1_subject1, start_s: 1.7, end_s: 13.1}   # 춤 11.4 s · 범위 1.0×2.8 m · 최고 1.1 m/s
+  - {name: jump_small,   source: jumps1_subject2, start_s: 1.3, end_s: 9.6}    # 제자리 작은 뜀 8.3 s
+  - {name: aiming,       source: aiming1_subject1, start_s: 8.6, end_s: 26.4}  # 겨누며 걷기 17.8 s · 범위 2.0×3.4 m
+  - {name: run_sprint,   source: sprint1_subject2, start_s: 1.1, end_s: 15.6}  # 🔴 달리기 14.5 s · 범위 6.3×9.4 m · 최고 4.1 m/s — 넓은 곳 · 하네스
