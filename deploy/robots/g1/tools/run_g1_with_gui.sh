@@ -17,7 +17,7 @@
 #
 #   SuperMimic (State_SuperMimic — FixStand 에서 키 u):
 #     ./run_g1_with_gui.sh eth0 --smimic A --no-gui --dump     ← A/B/C 한 글자 = config/policy/supermimic/*_smimic_<글자>_*
-#     ./run_g1_with_gui.sh eth0 --smimic 261115_smimic_A_ph10_320k --no-gui
+#     ./run_g1_with_gui.sh eth0 --smimic 261115_smimic_A_ph10_200k --no-gui
 #   G1_SMIMIC_SLOT 으로 넘긴다(config.yaml 의 SuperMimic.policy_dir 대신). trial 마커의 slot= 에는 이 슬롯 실명이 남는다.
 #   들어간 뒤 키: [ ] 클립 고르기 · g 재생 · h 기본 자세 · p Passive · f FixStand.  가중치는 smimic_slot.py push 로 보낸다.
 #

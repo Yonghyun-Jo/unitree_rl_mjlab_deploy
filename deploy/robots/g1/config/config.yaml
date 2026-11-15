@@ -170,7 +170,7 @@ FSM:
       FixStand: f
     # 🔴 G1_SMIMIC_SLOT=<슬롯>(런처 --smimic) 을 줬을 때만 켜진다. 안 주면 이 상태는 아무것도 읽지 않고 키 u 는 FixStand 로 되돌아간다.
     #    아래 경로는 «슬롯들이 있는 부모 폴더» 를 알려 주는 데만 쓴다(마지막 칸은 G1_SMIMIC_SLOT 으로 바뀐다).
-    policy_dir: config/policy/supermimic/261115_smimic_A_ph10_320k/
+    policy_dir: config/policy/supermimic/261115_smimic_A_ph10_200k/
 
 # ── IMU 장착 편향 보정 ────────────────────────────────────────────────────────
 # 이 정책은 상태추정이 없어 **중력 벡터가 유일한 «어디가 수직인가» 신호**다. IMU 가 δ° 기울어

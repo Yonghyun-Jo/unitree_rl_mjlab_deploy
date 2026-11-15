@@ -1,0 +1,105 @@
+{
+ "slot": "261115_smimic_A316_ph10_320k",
+ "kind": "supermimic",
+ "summary": "SuperMimic A 옛 판 316k — 200k 로 대체됨(비교·되돌리기용)",
+ "note": "57 클립(COLMOv2) 학습. 시뮬 평가 228 구간: DR 없음 넘어짐 4 · body 오차 3.5 cm · 우리 DR 4.5 cm · 2026-11-15 이름 변경(옛 이름 261115_smimic_A_ph10_320k) — 별칭 A 는 261115_smimic_A_ph10_200k",
+ "run_path": "pieneee-seoul-national-university/supermimic/jet46wfn",
+ "checkpoint": "supermimic_ws/eval_ckpts/ph10_320k (W&B jet46wfn, 320k)",
+ "estimator": "False",
+ "obs_contract": "projected_gravity:3:10,base_ang_vel:3:10,joint_pos:29:10,joint_vel:29:10,actions:29:10,command:580:1,motion_anchor_ori_b:60:1",
+ "obs_contract_version": "smimic1",
+ "onnx_md5": "78e3fe1b53388556efa9eaa4e20de0ec",
+ "onnx_mb": 35.3,
+ "clip_set": "clips_261115.yaml",
+ "clips": [
+  {
+   "name": "walk_inplace",
+   "source": "walk3_subject2",
+   "frames": [
+    45,
+    1065
+   ],
+   "seconds": 20.42
+  },
+  {
+   "name": "walk_fwd",
+   "source": "walk1_subject1",
+   "frames": [
+    60,
+    665
+   ],
+   "seconds": 12.12
+  },
+  {
+   "name": "dance_a",
+   "source": "dance2_subject3",
+   "frames": [
+    335,
+    1395
+   ],
+   "seconds": 21.22
+  },
+  {
+   "name": "dance_b",
+   "source": "dance1_subject1",
+   "frames": [
+    85,
+    655
+   ],
+   "seconds": 11.42
+  },
+  {
+   "name": "jump_small",
+   "source": "jumps1_subject2",
+   "frames": [
+    65,
+    480
+   ],
+   "seconds": 8.32
+  },
+  {
+   "name": "aiming",
+   "source": "aiming1_subject1",
+   "frames": [
+    430,
+    1320
+   ],
+   "seconds": 17.82
+  },
+  {
+   "name": "run_sprint",
+   "source": "sprint1_subject2",
+   "frames": [
+    55,
+    780
+   ],
+   "seconds": 14.52
+  }
+ ],
+ "safety_from": "261114_v1_crouch_roll06_60k",
+ "made_at": "2026-11-15 10:26",
+ "requires": [
+  "obs_contract",
+  "safety_per_joint",
+  "smimic_ref_stream"
+ ],
+ "verify": {},
+ "export_check": {
+  "onnxruntime_vs_torch_max_abs": 7.62939453125e-06,
+  "rows": 360,
+  "x86_1thread_ms_median": 0.322,
+  "x86_1thread_ms_p99": 1.288,
+  "estimator": "False",
+  "obs_contract": "projected_gravity:3:10,base_ang_vel:3:10,joint_pos:29:10,joint_vel:29:10,actions:29:10,command:580:1,motion_anchor_ori_b:60:1",
+  "run_path": "pieneee-seoul-national-university/supermimic/jet46wfn"
+ },
+ "stream_mb_per_inference": 35.3,
+ "bandwidth_gb_s_at_50hz": 1.76,
+ "deployable_on_orin_nx": true,
+ "deployable_reason": "x86 1스레드 0.32 ms (< 1 ms 🟢, Orin 은 ≈3.4배 추정) · 50 Hz 에 1.76 GB/s (CPU 1코어 ≈12 GB/s)",
+ "sim2sim": {
+  "summary": "일곱 클립 전부 끝까지 · 넘어짐 0 · 학습 시뮬과 같은 추종 오차 · 재생 도중 h 도 안전",
+  "memo": "unitree_mujoco 밴드 해제 뒤. 관절 오차 평균 rad · 골반 오차 평균 °: walk_inplace 0.070·2.1 / walk_fwd 0.187·5.1 / dance_a 0.072·1.9 / dance_b 0.106·3.9 / jump_small 0.092·2.3 / aiming 0.054·1.9 / run_sprint 0.109·4.7 (학습 시뮬 0.077·2.1 / 0.177·5.5 / 0.085·2.2 / 0.105·3.6 / 0.097·3.1 / 0.048·1.5 / 0.118·6.1). 체류 |qd| 최대 30.2 rad/s(발목 pitch, 순간). 재생 도중 h: walk_fwd 8 s · run_sprint 8 s·11 s · dance_b 9 s 넘어짐 0. com1 추론 평균 1.05 ms · 밀린 틱 0. clamp ON 이면 넘어짐 0 이지만 제자리 걸음 골반 오차 2.1→4.5°",
+  "at": "2026-11-15 10:26"
+ }
+}
