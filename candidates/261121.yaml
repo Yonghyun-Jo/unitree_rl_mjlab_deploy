@@ -1,0 +1,24 @@
+# 실기 후보 — 2026-11-21 (stage_candidates.py 입력). 슬롯 이름 = <day>_<alias>_<label>
+# 컵 들고 걷기(skill1 = mode1) EFPPO head 한 ONNX. mode1 만 내놓는 슬롯(다른 모드 칸은 학습 안 한 base).
+# 이 슬롯은 «명령 줄» 을 쓴다(기능 cmd_line): 조작자 목표 → 다듬기(선속도 1 · 3, wz 4 · 12) → raw(ONNX 입력 맨 끝 3 칸) →
+# 15 틱(0.3 s) 지연 → 컨트롤러. 조작 반응이 0.3 s 늦고 slew 1.5 대신 이 줄이 명령을 다듬는다.
+# ⚠ 11-21 에는 `--no-archive --no-commit` 로 슬롯만 만들었다 — ACTIVE.yaml(261114: v1 쭈그려 걷기 · v2 groundvar)과 config.yaml 의
+#   기본 슬롯은 되돌려 두었다. 실기 날에 별칭을 붙일 때: `policy_slot.py activate --day <날> … vN=261121_v1_cup_efppo_98k5`.
+day: 261121
+candidates:
+  - alias: v1
+    label: cup_efppo_98k5
+    mjlab: ~/mjlab1.4/mjlab_g1_cupauto_walk
+    base: logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt
+    # ↑ v5m6limb flow base 의 critic 375 판. head 는 컵 critic 판(keep_139499_criticlimb_cup.pt, 397) 위에서 학습했고 둘은
+    #   정책 쪽이 비트 동일하다(export 가 대조). 범용 export env 의 critic 폭이 375 라 이 판으로 준다.
+    manifest: motions/g1_flow_specialists_c2.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45            # 계약 v2 슬롯 — 작동 상수·safety 를 가져온다
+    heads:
+      1: logs/rsl_rl/g1_student/2026-11-20_11-11-00_m1e_efppo_d10_k47_h08_rmask2_resume93k5_5k/model_98497.pt
+    modes: [1]
+    min_swing: 0.08
+    summary: "컵 들고 걷기 EFPPO head (98.5k) + 명령 줄(다듬기 1·3 · 미리보기 0.3 s) — 시뮬 20 s 무넘침 99.9 %"
+    watch: ["출발·정지에서 컵(오른손)이 실효 중력 쪽으로 미리 기우나", "조작 반응 0.3 s 지연이 조종에 문제없나", "2 m/s 이상에서 컵 흔들림"]
+    note: "skill1 컵 걷기 EFPPO(δ 1.0 · κ 47 · 위험 경계 0.8 · 리셋/순간이동 마스크 2 s) 98,497. obs 3009 = policy 2270 + 미리보기 736 + cmd_preview 3 (계약 v2 + cmd_preview:3:1). 학습 env 필터는 선속도 2 · 6 · wz 통과, 배포 필터는 선속도 1.0 · 3 · wz 4 · 12(사용자 11-19 · 11-20, 원장 = mjlab cmd_governor.DEPLOY_*). 시뮬(학습 env, 킥 없음 · 학습 명령 범위 전체 · 리셋/순간이동 뒤 4 s 제외) 20 s 무넘침 99.91 %(다섯 시드 2/2,303), 달리기 추종비 0.79 ~ 0.83. 외란에는 넘친다(몸통 킥 0.5 m/s 32 %). 컵 = 오른손 머그 250 ml 로 학습 — 실기에 손 · 컵 고정 방법 미정. 기록 = aiws mjlab_g1_motion/experiments/261028_cup_walk_autoresearch_log.md 11-20 ~ 11-21."
