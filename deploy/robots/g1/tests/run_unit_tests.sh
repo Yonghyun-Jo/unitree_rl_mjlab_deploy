@@ -19,6 +19,10 @@ done
 for t in test_gui_poll; do
   [ -f $t.cpp ] && run $t -std=gnu++17 -O3 -DNDEBUG -Wall -Wextra -I../include $t.cpp
 done
+# 컵 걷기 명령 줄(CmdLine.h: 다듬기 + 미리보기 지연) == 학습 함수(골든 golden_cmd_line.inc) — 릴리스와 같은 -O3 -DNDEBUG.
+for t in test_cmd_line; do
+  [ -f $t.cpp ] && run $t -std=gnu++17 -O3 -DNDEBUG -Wall -Wextra -I../include $t.cpp
+done
 # StateDump 는 쓰기 스레드(std::thread)가 있어 링크에 -pthread 가 필요하다 — 위 루프와 갈라 둔다.
 # Mimic 재진입(stay 를 여러 번 도는 것)에서 close() 없이 다시 열면 std::terminate 가 나던
 # 회귀(2026-09-22)를 여기서 잡는다.
@@ -55,7 +59,7 @@ for t in test_supermimic_ref; do
 done
 [ -f test_no_mode_ordinals.sh ] && { bash test_no_mode_ordinals.sh && echo "ok   no_mode_ordinals" || { echo "FAIL no_mode_ordinals"; fail=1; }; }
 # shm 바이트 배치(C++ 구조체 ↔ python FMT) + policy_slot push 게이트 + 헤드리스 도구의 t=0 판정 — 표준 라이브러리만 쓴다(uv 불필요)
-for t in test_gui_shm_layout test_status_shm_layout test_vr_shm_layout test_policy_slot_gate test_headless_pre_t0 test_masked_gui_posture_rows test_gui_clip_order test_slot_fallback_mirror; do
+for t in test_gui_shm_layout test_status_shm_layout test_vr_shm_layout test_policy_slot_gate test_headless_pre_t0 test_masked_gui_posture_rows test_gui_clip_order test_slot_fallback_mirror test_cmd_line_slot; do
   [ -f $t.py ] && { python3 $t.py >"$OUT/$t.out" 2>&1 && echo "ok   $t" || { echo "FAIL $t"; tail -5 "$OUT/$t.out"; fail=1; }; }
 done
 
@@ -96,6 +100,16 @@ if [ -x "$HOME/.local/bin/uv" ] && [ -f "$MJLAB/src/mjlab_g1_motion/mode5_preset
   else echo "FAIL gen_preview_golden"; tail -5 "$OUT/pv.out"; fail=1; fi
 else
   echo "skip uv 생성기 검사 (mjlab uv 환경 없음)"
+fi
+
+# 명령 줄 골든(golden_cmd_line.inc) == 학습 함수(cmd_governor · cmd_preview) — 그 함수가 있는 워크트리(cup_auto_walk)의 uv 환경으로.
+CMDLINE_MJLAB="${G1_CMDLINE_MJLAB:-$HOME/mjlab1.4/mjlab_g1_cupauto_walk}"
+if [ -x "$HOME/.local/bin/uv" ] && [ -f "$CMDLINE_MJLAB/src/mjlab_g1_motion/tasks/mdp/cmd_governor.py" ]; then
+  if env -u LD_LIBRARY_PATH -u CONDA_PREFIX -u CONDA_DEFAULT_ENV "$HOME/.local/bin/uv" run --project "$CMDLINE_MJLAB" --no-sync \
+       python ../../../scripts/gen_cmd_line_golden.py --check >"$OUT/cmdline.out" 2>&1; then echo "ok   gen_cmd_line_golden"
+  else echo "FAIL gen_cmd_line_golden"; tail -5 "$OUT/cmdline.out"; fail=1; fi
+else
+  echo "skip gen_cmd_line_golden (cup_auto_walk 워크트리 없음: $CMDLINE_MJLAB)"
 fi
 
 # mode6 사지 LUT(LimbLut.h · golden_limb_lut.inc) == 학습 limb_lut (final_v6 워크트리 · 그 venv 의 torch 로 골든을 다시 낸다).

@@ -569,6 +569,70 @@ def onnx_facts(path):
     return dict(meta=md, inputs=ins, outputs=outs, slices=slices)
 
 
+def cmd_line_rows(contract_names, dep_cmd_line, onnx_meta, head_train_args, step_dt):
+    """컵 걷기 명령 줄(기능 cmd_line)의 행 — [(rid, 항목, 학습/원장, 배포, 판정, 메모)].
+    계약에 cmd_preview 항도 없고 deploy.yaml 에 cmd_line: 도 없으면 빈 목록(옛 슬롯은 행이 안 생긴다).
+
+    cmd.preview: 지연 칸 수 — head 의 train_args `cmd_preview_s` ÷ step_dt == ONNX 메타 cmd_preview_steps == deploy.yaml.
+    cmd.filter : 다듬기 한계 — ONNX 메타 cmd_filter_lin · cmd_filter_wz(export 시점 학습 repo cmd_governor.DEPLOY_*) == deploy.yaml.
+                 학습 env 의 필터(train_args `cmd_governor`)와 다른 것은 의도라 메모로만 적는다."""
+    has_obs = "cmd_preview" in contract_names
+    cl = dep_cmd_line if isinstance(dep_cmd_line, dict) else None
+    if not has_obs and dep_cmd_line is None:
+        return []
+    if has_obs != (cl is not None):
+        return [("cmd.preview", "명령 미리보기 지연 (cmd_line.preview_steps)",
+                 "ONNX 계약 cmd_preview 항 %s" % ("있음" if has_obs else "없음"),
+                 "deploy.yaml cmd_line: %s" % ("없음" if cl is None else "있음"), V_FAIL,
+                 "관측 항 cmd_preview 와 cmd_line: 블록은 짝이다")]
+    ta = head_train_args or {}
+    probs = []
+    try:
+        secs = float(ta.get("cmd_preview_s") or 0.0)
+        t_steps = int(round(secs / float(step_dt))) if step_dt else None
+    except (TypeError, ValueError):
+        secs, t_steps = None, None
+    try:
+        o_steps = int(str(onnx_meta.get("cmd_preview_steps") or "").strip())
+    except ValueError:
+        o_steps = None
+    d_steps = cl.get("preview_steps")
+    if not head_train_args:
+        probs.append("mode1 head 의 train_args.json 을 못 읽음")
+    if not (t_steps and o_steps and t_steps == o_steps == d_steps):
+        probs.append("지연 칸 수가 다르다: 학습 %s · ONNX 메타 %s · 배포 %s" % (t_steps, o_steps, d_steps))
+    rows = [("cmd.preview", "명령 미리보기 지연 (cmd_line.preview_steps)",
+             "train_args cmd_preview_s %s ÷ step_dt %s = %s 틱 · ONNX cmd_preview_steps %s" % (secs, step_dt, t_steps, o_steps),
+             "deploy.yaml cmd_line.preview_steps %s" % d_steps, V_FAIL if probs else V_PASS, " · ".join(probs))]
+
+    def meta_pair(key):
+        v = str(onnx_meta.get(key) or "").strip()
+        return None if v in ("", "none") else [float(x) for x in v.split(",")]
+    probs = []
+    pairs = {}
+    for key, dkey, need in (("cmd_filter_lin", "filter_lin", True), ("cmd_filter_wz", "filter_wz", False)):
+        try:
+            want = meta_pair(key)
+        except ValueError:
+            want = "?"
+        got = cl.get(dkey)
+        got = None if got is None else [float(x) for x in got]
+        pairs[dkey] = (want, got)
+        if want == "?" or (need and want is None):
+            probs.append("ONNX 메타 %s 를 못 읽음" % key)
+        elif not _same(want, got):
+            probs.append("%s: ONNX 메타 %s ≠ 배포 %s" % (dkey, _fmt(want), _fmt(got)))
+    tg, tw = ta.get("cmd_governor"), ta.get("cmd_governor_wz")
+    note = "학습 env 필터 선속도 %s · wz %s — 배포 값과 다른 것은 의도(급한 명령으로 학습, 부드러운 명령으로 배포)" % (
+        _fmt(tg) if tg else "없음", _fmt(tw) if tw else "통과")
+    rows.append(("cmd.filter", "명령 다듬기 한계 (cmd_line.filter_lin · filter_wz)",
+                 "ONNX 메타 cmd_filter_lin %s · cmd_filter_wz %s (export 시점 cmd_governor.DEPLOY_*)" % (
+                     _fmt(pairs["filter_lin"][0]), _fmt(pairs["filter_wz"][0])),
+                 "deploy.yaml filter_lin %s · filter_wz %s" % (_fmt(pairs["filter_lin"][1]), _fmt(pairs["filter_wz"][1])),
+                 V_FAIL if probs else V_PASS, " · ".join(probs + [note])))
+    return rows
+
+
 # ── 판정 ────────────────────────────────────────────────────────────────
 class Report:
     def __init__(self, slot):
@@ -743,6 +807,7 @@ def check_slot(slot_root, known_path=KNOWN_DEFAULT):
                  "2": meta.get("mode2_ckpt"), "3": meta.get("mode3_ckpt")}
     head_keys = ["base"] + sorted((k for k in heads if k != "base"), key=int)
     truths, infos, commits = {}, {}, {}
+    head_tas = {}                                           # head 별 train_args.json (명령 줄 행 · cmd_preview 항의 원장)
     for hk in head_keys:
         label = "base" if hk == "base" else "mode%s" % hk
         ck = _ckpt_abs(mjlab, heads[hk])
@@ -772,6 +837,7 @@ def check_slot(slot_root, known_path=KNOWN_DEFAULT):
             if os.path.exists(ta_p):
                 try:
                     ta = json.load(open(ta_p, encoding="utf-8"))
+                    head_tas[label] = ta
                     if ta.get("cmd_mode") is not None and int(ta["cmd_mode"]) != int(hk):
                         probs.append("이 체크포인트는 cmd_mode %s 로 학습됐는데 mode%s 칸에 들어 있다" % (ta["cmd_mode"], hk))
                     tm_ = ta.get("manifest")
@@ -845,6 +911,12 @@ def check_slot(slot_root, known_path=KNOWN_DEFAULT):
     _mt = ((base_t or {}).get("motion_terms") or []) if uses_motion else []
     t_terms = _pt + _mt                                     # ONNX 입력 = [policy 그룹][motion 그룹]
     t_hists = [(base_t or {}).get("obs_history")] * len(_pt) + [(base_t or {}).get("motion_history")] * len(_mt)
+    # 명령 미리보기 항은 base cfg «클래스» 에 없다 — mode1 빌더가 `cmd_preview_s > 0` 일 때 관측 그룹 cmd_preview(3, 이력 없음,
+    # scale·clip 없음)를 붙이고 export 가 입력 맨 끝에 잇는다(limb_z_obs 와 같은 «빌더가 바꾸는 관측»). 원장 = 그 head 의 train_args.
+    _pv_heads = [k for k, ta_ in head_tas.items() if float(ta_.get("cmd_preview_s") or 0.0) > 0.0]
+    if _pv_heads and base_t is not None:
+        t_terms = t_terms + [dict(name="cmd_preview", func="cmd_preview", scale=None, clip=None, history=1)]
+        t_hists = t_hists + [1]
     for i in range(max(len(contract), len(dep_items))):
         c = contract[i] if i < len(contract) else None
         dn, dv = dep_items[i] if i < len(dep_items) else (None, None)
@@ -1062,6 +1134,12 @@ def check_slot(slot_root, known_path=KNOWN_DEFAULT):
                 "stage4_mode%d %s vx %s vy %s wz %s @%s" % (m, st4.get("CMD_BASE_VEL_name", "CMD_BASE_VEL"), _fmt(tvs["vx"]),
                                                           _fmt(tvs["vy"]), _fmt(tvs["wz"]), _short((t or {}).get("commit"))),
                 "ModeTable.h mode%d vel_box vx %s vy %s wz %s" % (m, _fmt(dvs["vx"]), _fmt(dvs["vy"]), _fmt(dvs["wz"])), v, note)
+
+    # 컵 걷기 명령 줄(기능 cmd_line) — 계약에 cmd_preview 항이 있거나 deploy.yaml 에 cmd_line: 이 있을 때만 행이 생긴다.
+    _pv_ta = next((head_tas[k] for k in sorted(head_tas) if float(head_tas[k].get("cmd_preview_s") or 0.0) > 0.0),
+                  head_tas.get("mode1"))
+    for _row in cmd_line_rows(names_c, (dep or {}).get("cmd_line"), md, _pv_ta, (dep or {}).get("step_dt")):
+        rep.add(G, *_row)
 
     # 기는 모드(mode6) — 슬롯이 내놓을 때만. ① 사지 높이 칸을 켜는 모드 = 학습 limb_z_live (배포는 crawl_cmd_live 행에서
     # LUT 를 돈다) ② LimbLut.h 의 표 = 그 head commit 의 limb_lut_data. (명령 봉투는 위 cmd.modeN 이 본다.)

@@ -37,6 +37,7 @@ DEPLOY_NAME = {
     "preview_on": ("motion_preview_on", "{}"),
     "preview_k1": ("motion_preview_k1", "{}"),
     "preview": ("motion_preview", "{}"),
+    "cmd_preview": ("cmd_preview", "{}"),          # 컵 걷기 명령 미리보기 3 칸 (CmdLine.h 의 raw) — 2026-11-21
 }
 
 ONES_PER_LINE = 20   # scale 목록 줄바꿈 (읽기·diff 용 — 값은 전부 1.0: policy 그룹에 항별 scale 이 없다)

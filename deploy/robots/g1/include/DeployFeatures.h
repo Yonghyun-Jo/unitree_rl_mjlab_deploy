@@ -74,6 +74,11 @@ inline const std::vector<std::string>& known()
         //   관측 항 smimic_command(580) · smimic_anchor_ori(60) = 미래 참조 10 프레임(5 프레임 간격). 이 상태가 없는
         //   바이너리는 config.yaml 의 FSM type 에서 먼저 죽지만, 슬롯 쪽에서도 이름으로 막는다.
         "smimic_ref_stream",
+        // 2026-11-21: 컵 걷기 명령 줄 — 슬롯 deploy.yaml 의 cmd_line: 블록(다듬기 한계 filter_lin · filter_wz + 미리보기 지연
+        //   preview_steps, CmdLine.h)과 관측 항 cmd_preview(3, 다듬은 명령의 지금 값 = ONNX 입력 맨 끝). 이 블록이 있으면
+        //   slew 1.5 대신 이 줄이 명령을 다듬고, 컨트롤러는 preview_steps 틱 늦은 명령을 실행한다. 옛 바이너리는 블록을
+        //   «조용히 무시» 하고 관측 계약 대조에서야 죽는다 -> 이름으로도 막는다.
+        "cmd_line",
     };
     return k;
 }

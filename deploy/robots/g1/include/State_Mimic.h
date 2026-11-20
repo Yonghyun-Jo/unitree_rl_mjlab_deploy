@@ -6,6 +6,7 @@
 #include "StateDump.h"
 #include "ObsDump.h"
 #include "ImuCal.h"
+#include "CmdLine.h"
 #include "G1Articulation.h"
 #include <cnpy.h>
 #include <array>
@@ -57,6 +58,9 @@ private:
     // 이 슬롯의 deploy.yaml 이 클립 미리보기 항(motion_preview_on/_k1/motion_preview)을 선언했나.
     // 같은 이유로 생성자가 담고 enter() 가 건다. false(계약 v1)면 미리보기를 계산·요구하지 않는다.
     bool obs_has_preview_ = false;
+    // 이 슬롯의 명령 줄(deploy.yaml `cmd_line:` — 다듬기 한계 + 미리보기 지연, CmdLine.h). 같은 이유로 생성자가 담고
+    // enter() 가 건다. 블록이 없으면 꺼짐 = 종전 slew 경로.
+    g1::cmd_line::Config cmd_line_cfg_;
 
     std::thread policy_thread;
     bool policy_thread_running = false;

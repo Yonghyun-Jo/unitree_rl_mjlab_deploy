@@ -467,7 +467,36 @@ def gen_obs_block_lines(onnx_abs):
     return r.stdout.rstrip("\n").split("\n")
 
 
-def render_multihead_yaml(tmpl_text, cand, slot, cfg, fg_train, obs_lines, clip_names, contract):
+def cmd_line_block(onnx_meta):
+    """ONNX 메타(cmd_preview_steps · cmd_filter_lin · cmd_filter_wz) → deploy.yaml 의 `cmd_line:` 블록 줄들.
+    값의 원장은 ONNX 메타(학습 repo export 가 cmd_governor.DEPLOY_* 와 head 의 train_args 에서 싣는다) — 여기서 정하지 않는다."""
+    def pair(key, need):
+        v = str(onnx_meta.get(key) or "").strip()
+        if v in ("", "none"):
+            if need:
+                raise RuntimeError("ONNX 메타에 %s 가 없다 — 명령 미리보기 head 는 export_multihead_onnx 가 이 값을 싣는다" % key)
+            return None
+        a, j = (float(x) for x in v.split(","))
+        return a, j
+    try:
+        steps = int(str(onnx_meta.get("cmd_preview_steps") or "").strip())
+    except ValueError:
+        raise RuntimeError("ONNX 메타에 cmd_preview_steps 가 없다 — 계약에 cmd_preview 항이 있는데 지연 칸 수를 모른다") from None
+    lin, wz = pair("cmd_filter_lin", True), pair("cmd_filter_wz", False)
+    out = ["# ── 명령 줄 (기능 cmd_line — CmdLine.h): 조작자 목표 → 다듬기 → raw(관측 cmd_preview) → preview_steps 틱 지연 → 컨트롤러 ──",
+           "#    값의 원장 = ONNX 메타(cmd_preview_steps · cmd_filter_*). 손으로 고치지 말 것 — 패리티 cmd.preview · cmd.filter 가 대조한다.",
+           "#    학습 env 의 필터는 선속도 %s · wz %s — 배포 값과 일부러 다르다(급한 명령으로 학습, 부드러운 명령으로 배포)."
+           % (onnx_meta.get("cmd_filter_train_lin", "?"), onnx_meta.get("cmd_filter_train_wz", "?")),
+           "#    이 블록이 있으면 slew 1.5(CmdSlew.h) 대신 이 줄이 명령을 다듬는다. 조작 반응이 preview_steps 틱 늦다.",
+           "cmd_line:",
+           "  preview_steps: %d" % steps,
+           "  filter_lin: [%g, %g]      # vx · vy 가속 m/s² · 저크 m/s³" % lin]
+    if wz:
+        out.append("  filter_wz: [%g, %g]     # 회전 rad/s² · rad/s³" % wz)
+    return out
+
+
+def render_multihead_yaml(tmpl_text, cand, slot, cfg, fg_train, obs_lines, clip_names, contract, onnx_meta=None):
     """새 형식 슬롯의 deploy.yaml. 템플릿(계약 v2 슬롯)의 작동 상수(관절·PD·action·safety)는 그대로 두고
     «이 슬롯이 무엇인가» 를 말하는 칸은 전부 새로 쓴다: 머리 주석 · requires · modes · observations · gait 주석 ·
     mode1 줄(min_swing — 옛 render_deploy_yaml 그대로) · clips."""
@@ -509,6 +538,8 @@ def render_multihead_yaml(tmpl_text, cand, slot, cfg, fg_train, obs_lines, clip_
         add.append("  - clip_list         # 🔴 clips: 목록. 옛 바이너리는 조용히 무시하고 config.yaml 의 클립만 보인다\n")
     if 1 not in modes and "slot_fallback" not in have:
         add.append("  - slot_fallback     # 🔴 mode1 없는 한 skill 슬롯 — 안전 폴백 = 첫 모드(직립 버튼 · 명령만으로 서서 걷기). 옛 바이너리는 기동 거부\n")
+    if "cmd_preview" in names and "cmd_line" not in have:
+        add.append("  - cmd_line          # 🔴 명령 줄(다듬기 + 미리보기 지연) + 관측 항 cmd_preview(3). 옛 바이너리는 cmd_line: 을 조용히 무시\n")
     if 6 in modes and "mode6_crawl" not in have:
         add.append("  - mode6_crawl       # 🔴 기는 모드: 사지 LUT · 그 모드의 명령 봉투 · 네발에서만 진입. 옛 바이너리는 사지 칸 0\n")
     text = text[:m.end()] + "".join(add) + text[m.end():]
@@ -582,6 +613,10 @@ def render_multihead_yaml(tmpl_text, cand, slot, cfg, fg_train, obs_lines, clip_
             text = text[:m1.end()] + note + line + text[m1.end():]
         parity += " · mode%d gait = 학습 FOOT_GEN_M%d (cadence %g · settle %d · min_swing %g)" % (
             m, m, fg["cadence_scale"], int(fg["settle_steps"]), fg["min_swing"])
+    if "cmd_preview" in names:
+        if re.search(r"^cmd_line:", text, re.M):
+            raise RuntimeError("템플릿 deploy.yaml 에 이미 cmd_line: 블록이 있다 — 명령 줄이 없는 슬롯을 템플릿으로 쓸 것")
+        text = text.rstrip("\n") + "\n\n" + "\n".join(cmd_line_block(onnx_meta or {})) + "\n"
     if clip_names:
         text = text.rstrip("\n") + "\n\n" + "\n".join(
             ["# ── 클립 재생 모드(mode4)가 고를 클립 (기능 clip_list) — 학습 manifest 의 mode4 클립 %d 개, manifest 순서." % len(clip_names),
@@ -866,7 +901,7 @@ def stage_multihead(c, cfg, slot, root, day, dry, npz_dir, first_slot, rerender=
                 text, parity_note = render_multihead_yaml(tmpl_text, c, slot, cc,
                                                           foot_gen_at(training_commit(heads[1])) if 1 in heads else {},
                                                           gen_obs_block_lines(slot_onnx), clip_names,
-                                                          meta_onnx.get("obs_contract", ""))
+                                                          meta_onnx.get("obs_contract", ""), onnx_meta=meta_onnx)
                 open(os.path.join(root, "params", "deploy.yaml"), "w", encoding="utf-8").write(text)
                 mp = os.path.join(root, "ONNX_META.json")
                 meta = json.load(open(mp, encoding="utf-8"))
@@ -897,7 +932,7 @@ def stage_multihead(c, cfg, slot, root, day, dry, npz_dir, first_slot, rerender=
         meta_onnx = onnx_metadata(slot_onnx)
         tmpl_text = open(os.path.join(SLOTDIR, cc["template_slot"], "params", "deploy.yaml"), encoding="utf-8").read()
         text, parity_note = render_multihead_yaml(tmpl_text, c, slot, cc, fg_train, gen_obs_block_lines(slot_onnx),
-                                                  clip_names, meta_onnx.get("obs_contract", ""))
+                                                  clip_names, meta_onnx.get("obs_contract", ""), onnx_meta=meta_onnx)
         open(os.path.join(root, "params", "deploy.yaml"), "w", encoding="utf-8").write(text)
         log("   params/deploy.yaml  (템플릿 %s · modes %s · clips %d · min_swing %s)  %s"
             % (cc["template_slot"], modes, len(clip_names), c.get("min_swing", 0), parity_note))
