@@ -1,0 +1,24 @@
+# 실기 후보 — 2026-11-22 (stage_candidates.py 입력). 슬롯 이름 = <day>_<alias>_<label>
+# 컵 들고 기립(skill5 = mode5) EFPPO head 한 ONNX. mode5 만 내놓는 «한 skill 슬롯»(11-03 skill5 슬롯과 같은 꼴) —
+# 안전 폴백(체류 시작 · qd_warn)이 mode5 «직립» 버튼이다.
+# ⚠ ACTIVE.yaml(261114: v1 쭈그려 걷기 · v2 groundvar)을 바꾸지 않으려고 `--no-archive --no-commit` 로 슬롯만 만든다(11-21 컵 걷기와 같은 방식).
+#   실기 날에 별칭을 붙일 때: `policy_slot.py activate --day <날> … vN=261122_v1_cup5_efppo_77k`.
+day: 261122
+candidates:
+  - alias: v1
+    label: cup5_efppo_77k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    # ↑ export 는 final_v6 워크트리로 한다: head 는 cup_auto 에서 학습했지만(같은 repo · 같은 logs), cup_auto 의 export 도구에는
+    #   «mode5 privc head + v6final base» 를 받는 고침(final_v6 a1b3aa0 · 0b421bf)이 없어 거부한다. 정책 망 · actor 관측은 같다(export 가 base 짝 · ONNX 대조로 확인).
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    # ↑ v6final flow base 의 기본 critic 판. head 는 컵 critic 판(keep_199498_privc_cup_arm.pt, critic 453)에서 학습했고 정책 쪽은 같다(export 가 대조) —
+    #   multihead export env 는 per-mode 특권 critic 을 못 지어 컵 critic 판을 주면 거부한다(11-03 skill5 슬롯 · 11-21 컵 걷기 슬롯과 같은 처리).
+    manifest: motions/g1_flow_specialists_c3_m6.yaml       # base 의 학습 manifest (export env 를 짓는 데만 쓴다)
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45       # 계약 v2(미리보기·mode5 버튼·바닥 안전) 슬롯 — 작동 상수·safety 를 가져온다
+    heads:
+      5: logs/rsl_rl/g1_student/2026-11-19_07-46-53_m5e_supstart_restC1_efppo_d025_psi80_from61k5_to80k/keep_77000.pt
+    modes: [5]                             # 한 skill 슬롯 — 다른 모드 칸은 학습 안 한 base 라 내놓지 않는다
+    summary: "컵 들고 기립 EFPPO head (77k) — 누운 채 컵을 끼운 뒤 직립(z), 시뮬 무넘침 99.0 %"
+    watch: ["눕기(n) 뒤 3 s 이상 기다렸다 직립(z) — 오른손 컵이 기립 내내 서 있나", "누워 있는 동안 오른팔이 컵 자세(몸 옆 · 수직)로 가만히 있나", "일어선 뒤 4 s 동안 컵 흔들림 · 몸통 기울기"]
+    note: "skill5 컵 들고 기립 EFPPO(기준 critic 61,499 · δ 0.25 · κ 40 · 위험 경계 = 넘침각의 80 %(38.8°)) 77,000. 계보(train_args): ④ 처음부터 EFPPO → ⑥ EFPPO 42.5k → ⑨ EFPPO 끔 60k → a 새 명령표(supstart) · 생성기(restC1) 61.5k → 이 run(EFPPO 켬) 80.3k 의 77,000. base = v6final c3m6 199,498. 시뮬(고친 측정 = 클립 끝 리셋 막음 · 끼운 시점에 물 평형 · 10 s 누웠다 직립 버튼 · 방해 없음 · 시드 0+1 · 929 회): 전부 무넘침 99.0 % ±0.3 · 기립 중 넘침 0.4 % · 선 뒤 4 s 0.6 % · 기립 중 컵 최고 기울기(액면 대비) 중앙 36.6° · p99 47.8°(넘침각 48.5°) · 기립 2.98 s · 일어섬 100 %. 약점: 학습 DR(마찰 · 질량 · 인코더, 밀기 제외)에서 86.7 % · 몸통 밀기(0.5 m/s)를 넣으면 0 %(누워서도 쏟음) · 같은 run 의 이웃 체크포인트는 81 ~ 94 %, 79.5k 뒤 11 ~ 17 %(체크포인트를 측정으로 골랐다). 범위 = 누운 채 컵을 끼움 → 직립 → 유지. 컵 든 채 눕는 동작(직립 → n)은 학습 범위 밖이라 쏟는다 — 실기에서는 누운 뒤에 컵을 끼운다. 컵 = 오른손 머그 250 ml 로 학습 — 실기에 손 · 컵 고정 방법 미정. 명령 = 오른손 · 오른 팔꿈치 «닿지 마라»(명령표 cupR), 눕기 버튼은 t_goal 상한 1.25 s. 넘침 판정은 시뮬의 출렁임 모델(1 차 진자 · ζ 0.05) 기준이고 실기 대조는 없다. 기록 = aiws mjlab_g1_motion/experiments/261114_cup_spill_body_vs_arm.md (추가 76 ~ 78)."
