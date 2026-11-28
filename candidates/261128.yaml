@@ -1,0 +1,22 @@
+# 실기 후보 — 2026-11-28 (stage_candidates.py 입력). 슬롯 이름 = <day>_<alias>_<label>
+# 컵 들고 기립(skill5 = mode5) 논문 main 을 rep2 68,000 으로 바꿈(사용자 11-28). 77k 슬롯(261122_v1_cup5_efppo_77k)은 그대로 두고
+# 둘 다 실기에서 보고 고른다(사용자 «둘중 잘되는걸 피드백해서 고를수도 있음»).
+# ⚠ ACTIVE.yaml(261122: v1 컵 기립 77k · v2 컵 걷기 · v3 쭈그려 걷기 · v4 groundvar)을 지우지 않으려고 `--no-archive --no-commit` 로 슬롯만 만들고
+#   `policy_slot.py activate` 로 v1 ~ v4 는 그대로, v5 = 이 슬롯을 붙인다. 이 파일을 다시 staging 하면 별칭이 v5 하나로 다시 써진다.
+# 🔴 컵 mode5 슬롯은 C++ 버튼 표(Mode5Presets.h)가 컵 판이어야 판정할 수 있다 — 지금은 비컵 판(memory cup-slot-needs-cup-mode5-presets). 77k 도 같다.
+day: 261128
+candidates:
+  - alias: v5
+    label: cup5_efppo_rep2_68k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    # ↑ 77k 슬롯과 같은 이유로 final_v6 워크트리로 export(cup_auto 의 export 도구는 «mode5 privc head + v6final base» 를 거부한다).
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: logs/rsl_rl/g1_student/2026-11-27_14-07-34_m5e_supstart_restC1_efppo_d025_psi80_from61k5_rep2/keep_68000.pt
+    modes: [5]
+    summary: "v1(77k) 와 같은 설정의 두 번째 run — 무작위화에서 덜 쏟음 (68k)"
+    watch: ["v1(77k) 와 같은 순서(눕기 n → 3 s 이상 뒤 직립 z)에서 기립 중 컵 흔들림이 77k 보다 작나", "기립 중 몸통이 돌 때 오른팔이 컵을 수직으로 들고 있나", "일어선 뒤 4 s 동안 컵 흔들림 · 몸통 기울기"]
+    note: "skill5 컵 들고 기립 EFPPO head, 논문 main(11-28). rep2 = 77k 의 run(⑯)과 같은 출발(a 61,499) · 같은 2단계 설정(기준 critic 61,499 · δ 0.25 · κ 40 · c 0.3275 · 위험 경계 = 넘침각의 80 %)으로 다시 돌린 run(다른 것 = 난수 · GPU, cup_auto 6baaec9). 계보: ④ 처음부터 EFPPO → ⑥ EFPPO 42.5k → ⑨ EFPPO 끔 → a 새 명령표(supstart) · 생성기(restC1) 61.5k → rep2 EFPPO 6.5k 의 68,000. base = v6final c3m6 199,498. 고른 법 = 학습 DR(밀기 뺌) 시드 0 으로 rep2 의 500 간격 39 점 중 최고. 시뮬(클립 끝 리셋 막음 · 누운 자세 도착 3 s 뒤 물 평형 · 10 s 누웠다 직립 버튼 · 선 뒤 4 s): 학습 DR(밀기 뺌, 마찰 0.3 ~ 1.6 · 질량 · 무게중심 · 인코더 · 관성 · 반발) 시드 0 ~ 3 무넘침 95.8 % ±0.5(n 1,842, 고르는 데 안 쓴 시드 1 ~ 3 도 95.8 %) · 기립 중 넘침 3.4 % · 최고 ψ 중앙 39.7° · p99 52.0° / DR 없음 99.4 % ±0.3(n 849) · 기립 중 0.0 % · ψ 34.8° · 기립 3.22 s · 일어섬 100 %. 77k 대비: 학습 DR 87.1 → 95.8 %, DR 없음 99.0 → 99.4 %, 기립 2.98 → 3.22 s(조금 느림). 약점: 같은 run 의 이웃 체크포인트는 48 ~ 96 % 로 흔들린다(측정으로 고름) · 몸통 밀기는 학습 DR 에서 뺐다 · 컵 든 채 눕는 동작은 학습 범위 밖(누운 뒤에 컵을 끼운다) · 넘침 판정은 시뮬 출렁임 모델(1 차 진자 · ζ 0.05) 기준. 명령 = 오른손 · 오른 팔꿈치 «닿지 마라»(명령표 cupR), 눕기 버튼 t_goal 상한 1.25 s — C++ 버튼 표가 컵 판이어야 같은 조건. 기록 = aiws mjlab_g1_motion/experiments/261122_cup_paper_arms.md «11-28 main 다시 교체» · 261114_cup_spill_body_vs_arm.md (추가 97 · 98)."
