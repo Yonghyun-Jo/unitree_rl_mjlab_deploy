@@ -37,7 +37,18 @@ constexpr bool same_buttons() {
     if (PRESETS_CUP[i].key != PRESETS[i].key || !streq(PRESETS_CUP[i].name, PRESETS[i].name)) return false;
   return true;
 }
+// 목표 높이 · 골반 중력 방향(도착 판정에 쓰는 값)도 같다 — 컵 판은 접촉 칸 · 유지 상한만 바꾼다(_forbid_cup_arm).
+// 그래서 도착만 묻는 곳(g1_ctrl 넘어짐 관문 · 아케이드 전환 판)은 어느 표를 읽어도 같은 답이다.
+constexpr bool same_targets() {
+  for (int i = 0; i < N_PRESETS; ++i) {
+    if (PRESETS_CUP[i].z != PRESETS[i].z) return false;
+    for (int k = 0; k < 3; ++k)
+      if (PRESETS_CUP[i].g_pelvis_unit[k] != PRESETS[i].g_pelvis_unit[k]) return false;
+  }
+  return true;
+}
 }  // namespace cup_detail
 static_assert(cup_detail::same_buttons(), "컵 판과 기본 판의 자세 이름 · 키 · 순서가 다르다");
+static_assert(cup_detail::same_targets(), "컵 판과 기본 판의 목표 높이 · 골반 중력 방향이 다르다");
 
 }  // namespace m5
