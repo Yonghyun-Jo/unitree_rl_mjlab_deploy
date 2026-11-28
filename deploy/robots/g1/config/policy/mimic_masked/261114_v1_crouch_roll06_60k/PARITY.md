@@ -1,9 +1,9 @@
 # 패리티 — `261114_v1_crouch_roll06_60k`
 
-판정 **PASS** (PASS 39 · KNOWN 0 · WARN 0 · SKIP 2 · FAIL 0) · 2026-11-14T20:33:04 · check_slot_parity.py v1
+판정 **PASS** (PASS 39 · KNOWN 0 · WARN 0 · SKIP 2 · FAIL 0) · 2026-11-28T22:31:04 · check_slot_parity.py v1
 
 - 학습 원장(각 run 의 training_meta.json commit): base `3b1c9c4` · mode9 `751480f`
-- 배포 (판정 당시): deploy repo `36af7f4` · ONNX md5 `efbe69101dea` · deploy.yaml sha256 `637641ca760e`
+- 배포 (판정 당시): deploy repo `ab89797` · ONNX md5 `efbe69101dea` · deploy.yaml sha256 `637641ca760e`
 - 이 표가 유효한 조건: ONNX md5·deploy.yaml sha256 가 위와 같을 것 (policy_slot push · robot.sh verify 가 본다)
 
 | # | 항목 | 학습 (원장) | 배포 | 판정 | 비고 |
@@ -47,5 +47,5 @@
 | 4.3 | mode9 발-z 생성 조건 (foot_z obs 의 값) | FOOT_GEN@751480f: source=lut cadence=1 settle_steps=100 min_swing=0.08 stand_deadzone=0 turn_k=0.3 walk_max=1.2 run_min=1.7 table=2 turn_asym=True settle_eff=0.15 settle_phase=0.07 | deploy gait: source=lut cadence=1 settle_steps=100 min_swing=0.08 stand_deadzone=0 turn_k=0.3 walk_max=1.2 run_min=1.7 table=2 turn_asym=True settle_eff=0.15 settle_phase=0.07 | **PASS** |  |
 | 4.4 | GaitLut.h 배열 == 학습 gait_lut_data | gait_lut_data.py (V1=d94c7d9~1 · V2=워킹트리) | GaitLut.h GENERATED 구역 | **PASS** | gen_gait_lut_header --check: 표는 같다 (숫자 바이트 동일). |
 | 4.5 | IMU 보정 (projected_gravity 를 바꾼다) | 학습: 보정 없음 | config.yaml imu_cal pitch 0° roll 0° | **PASS** |  |
-| 4.6 | requires ⊆ 이 소스가 아는 기능 | deploy.yaml requires 11개 | DeployFeatures.h known() 15개 | **PASS** |  |
+| 4.6 | requires ⊆ 이 소스가 아는 기능 | deploy.yaml requires 11개 | DeployFeatures.h known() 18개 | **PASS** |  |
 | 4.7 | 추적 패리티 (sim2sim obs 덤프 vs 학습 함수) | - | - | **SKIP** | Tier B 미도입 |

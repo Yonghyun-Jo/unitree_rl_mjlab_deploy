@@ -7,6 +7,7 @@
 #include "DeployFeatures.h"         // 슬롯이 요구하는 C++ 기능 ↔ 이 바이너리가 아는 기능
 #include "HeightEstimator.h"
 #include "Mode5Driver.h"
+#include "Mode5PresetsCup.h"
 #include "MotionPreview.h"
 #include "SafetyPolicy.h"           // 넘어짐·qd_warn 을 표의 안전 등급 + 명령·자세로 가른다
 #include "CmdSlew.h"
@@ -208,7 +209,7 @@ static bool g_commanded_upright() {
             if (c->loader && c->loader->frame >= 0 && c->loader->frame < (int)c->loader->root_quaternions.size())
                 clip_tilt = g1::quat_tilt_deg(c->loader->quat(c->loader->frame));
     std::optional<double> m5_z;
-    if (row.mode5_cmd_live && g_m5.active()) m5_z = m5::PRESETS[g_m5.preset()].z;
+    if (row.mode5_cmd_live && g_m5.active()) m5_z = g_m5.table()[g_m5.preset()].z;
     return g1::safety::commanded_upright(row, clip_tilt, m5_z);
 }
 
@@ -1081,6 +1082,27 @@ State_Mimic::State_Mimic(int state_mode, std::string state_string)
         slot_modes_ = ms;
     }
     fallback_mode_ = g1::slot_fallback_mode(slot_modes_);
+    // mode5 버튼 표(기능 mode5_presets_cup). 담기만 하고 거는 것은 enter() — 위 modes: 와 같은 이유 · 같은 죽이는 방식.
+    if (dcfg["mode5_presets"]) {
+        std::string v;
+        try { v = dcfg["mode5_presets"].as<std::string>(); } catch (const std::exception&) { v = "?"; }
+        if (v != "cup" && v != "default") {
+            spdlog::critical("[m5] 슬롯 '{}' 의 deploy.yaml mode5_presets: '{}' 는 모르는 값 — default · cup 중 하나", slot_name, v);
+            die_startup();
+        }
+        bool req_cup = false;
+        if (dcfg["requires"] && dcfg["requires"].IsSequence())
+            for (const auto& n : dcfg["requires"]) req_cup = req_cup || n.as<std::string>() == "mode5_presets_cup";
+        if (v == "cup" && !req_cup) {
+            spdlog::critical("[m5] 슬롯 '{}' 은 mode5_presets: cup 인데 requires 에 mode5_presets_cup 이 없다 — 옛 바이너리가 기본 표로 "
+                             "조용히 돌린다. deploy.yaml 의 requires 에 더할 것", slot_name);
+            die_startup();
+        }
+        m5_cup_ = (v == "cup");
+    }
+    if (m5_cup_)
+        spdlog::info("[m5] 슬롯 '{}' 버튼 표 = 컵 판(Mode5PresetsCup.h — 컵 팔 «닿지 마라» · 드러누움 유지 t_goal {} s 상한)",
+                     slot_name, m5::PRESETS_CUP[m5::preset_by_key('n')].hold_t_goal_max);
     {
         std::string s; for (int m : slot_modes_) s += std::to_string(m) + " ";
         spdlog::info("[mode] {} (슬롯 '{}') 이 아는 모드: {}  — 거는 것은 enter()",
@@ -1668,6 +1690,8 @@ void State_Mimic::enter()
     //    스레드 시작 때 한 번 더)이 항의 지금 값을 이력 10칸 전부에 복사한다(ObservationTermCfg::reset).
     //    안 맞추면 지난 체류의 마지막 mode5 명령이 첫 0.2 s 이력을 채운다. 사본을 tick 해 진짜 드라이버는
     //    t=0 에 둔다(첫 틱 명령 = 가는 중 · t_goal 0 — 도착 누적 dt < HOLD_S 라 z·g 와 무관).
+    // 버튼 표도 «지금 들어가는 슬롯» 의 것으로(생성자가 담아 둔 값) — 드라이버를 그 표로 새로 만든다(상태는 아래에서 정한다).
+    g_m5 = g1::Mode5Driver(0.02, m5_cup_ ? &m5::PRESETS_CUP : &m5::PRESETS);
     if (g_mode.row().mode5_cmd_live) {
         g_m5.press(m5::ENTER_PRESET);
         g_m5_cmd = g1::Mode5Driver(g_m5).tick(g_z_fk, {0.f, 0.f, -1.f});

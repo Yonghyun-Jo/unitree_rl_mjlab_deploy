@@ -51,6 +51,10 @@ inline const std::vector<std::string>& known()
         "obs_contract_v2",
         // mode5 자세 버튼(Mode5Driver) + 골반 높이 추정(z_fk) + 이탈 조건에 실측 자세. 2026-09-22.
         "mode5_driver",
+        // 2026-11-28: 슬롯 deploy.yaml 의 mode5_presets: cup — mode5 버튼 표를 컵 판(Mode5PresetsCup.h: 컵 팔 R_hand · R_elbow
+        //   모든 자세 «닿지 마라» · 드러누움 유지 t_goal 1.25 s 상한)으로. 옛 바이너리는 이 키를 «조용히 무시» 하고 기본 표를
+        //   준다(컵 head 가 누워 기다리다 2.4 s 쯤 옆으로 돌아눕는다, 11-22 sim2sim) -> 컵 판 슬롯은 이 기능을 요구한다.
+        "mode5_presets_cup",
         // 넘어짐·qd_warn 을 표의 안전 등급으로 가른다(SafetyPolicy.h). 2026-09-22. GroundCapable 모드의
         //   넘어짐 판정 관문: 클립 재생 = 클립 현재 프레임 골반 기울기 < 57.3° (이력 안 봄) · mode5 = «명령 직립 ∧
         //   최근 1 s 에 섰음(z_fk ≥ 0.65 ∧ 기울기 < 57.3°)» · 명령에 자세가 없는 모드 = 판정 안 함.

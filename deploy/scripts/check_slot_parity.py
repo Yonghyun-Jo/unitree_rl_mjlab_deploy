@@ -633,6 +633,53 @@ def cmd_line_rows(contract_names, dep_cmd_line, onnx_meta, head_train_args, step
     return rows
 
 
+M5_PRESETS_SRC = "src/mjlab_g1_motion/mode5_presets.py"
+M5_HEADERS = {"default": "deploy/robots/g1/include/Mode5Presets.h", "cup": "deploy/robots/g1/include/Mode5PresetsCup.h"}
+
+
+def mode5_presets_rows(mjlab, head_ta, head_commit, dep, read=None, git=None):
+    """mode5 버튼 표(기능 mode5_presets_cup, 2026-11-28)의 행 — [(rid, 항목, 학습/원장, 배포, 판정, 메모)].
+    학습 = mode5 head 의 train_args `mode5_cmd_dir`(컵 팔 «닿지 마라» 로 바꾼 표 = 이름에 `cupR`, make_cup_cmd_tables) ·
+    배포 = deploy.yaml `mode5_presets`(없음 = default). 컵 판이면 requires 에 mode5_presets_cup 이 있어야 하고(옛 바이너리는
+    이 키를 조용히 무시하고 기본 표를 쓴다), 헤더 원장 commit 의 mode5_presets.py 가 head 학습 commit 의 것과 같아야 한다."""
+    read = read or _read
+    git = git or (lambda *a: _git(mjlab, *a))
+    ta = head_ta or {}
+    cmd_dir = str(ta.get("mode5_cmd_dir") or "")
+    want = "cup" if "cupR" in os.path.basename(cmd_dir.rstrip("/")) else "default"
+    got = str((dep or {}).get("mode5_presets") or "default")
+    reqs = (dep or {}).get("requires") or []
+    probs, notes = [], []
+    if not head_ta:
+        probs.append("mode5 head 의 train_args.json 을 못 읽음")
+    if got not in M5_HEADERS:
+        probs.append("deploy.yaml mode5_presets '%s' 는 모르는 값(default · cup)" % got)
+    elif got != want:
+        probs.append("학습 명령표 %s(%s) 인데 배포 버튼 표 %s" % (want, os.path.basename(cmd_dir) or "기록 없음", got))
+    if got == "cup" and "mode5_presets_cup" not in reqs:
+        probs.append("mode5_presets: cup 인데 requires 에 mode5_presets_cup 이 없다(옛 바이너리는 기본 표로 조용히 돈다)")
+    hdr = read(M5_HEADERS.get(got, M5_HEADERS["default"])) or ""
+    m = re.search(r"mode5_presets\.py @ ([0-9a-f]{7,40})", hdr)
+    hdr_commit = m.group(1) if m else None
+    if got == "cup":
+        if not hdr_commit:
+            probs.append("Mode5PresetsCup.h 의 원장 commit 을 못 읽음(+dirty 로 생성했나)")
+        elif not head_commit:
+            probs.append("mode5 head 의 학습 commit 을 모른다")
+        else:
+            r = git("diff", "--stat", hdr_commit, head_commit, "--", M5_PRESETS_SRC)
+            if getattr(r, "returncode", 0) != 0:
+                probs.append("git diff %s %s 실패" % (hdr_commit, _short(head_commit)))
+            elif (r.stdout or "").strip():
+                probs.append("헤더 원장 %s 와 학습 %s 의 mode5_presets.py 가 다르다 — 컵 판을 다시 생성할 것" % (hdr_commit, _short(head_commit)))
+    else:
+        notes.append("기본 판 원장 commit 은 head 학습 commit 과 대조하지 않는다(종전과 같음)")
+    return [("cmd.mode5_presets", "mode5 버튼 표 (deploy.yaml mode5_presets)",
+             "mode5_cmd_dir %s → %s · 학습 @%s" % (os.path.basename(cmd_dir.rstrip("/")) or "-", want, _short(head_commit)),
+             "%s (%s @%s)" % (got, os.path.basename(M5_HEADERS.get(got, "?")), hdr_commit or "?"),
+             V_FAIL if probs else V_PASS, " · ".join(probs + notes))]
+
+
 # ── 판정 ────────────────────────────────────────────────────────────────
 class Report:
     def __init__(self, slot):
@@ -1140,6 +1187,11 @@ def check_slot(slot_root, known_path=KNOWN_DEFAULT):
                   head_tas.get("mode1"))
     for _row in cmd_line_rows(names_c, (dep or {}).get("cmd_line"), md, _pv_ta, (dep or {}).get("step_dt")):
         rep.add(G, *_row)
+
+    # mode5 버튼 표 — mode5 head 가 있는 슬롯만(기본 판 · 컵 판, 2026-11-28)
+    if "mode5" in commits or "mode5" in head_tas:
+        for _row in mode5_presets_rows(mjlab, head_tas.get("mode5"), commits.get("mode5"), dep):
+            rep.add(G, *_row)
 
     # 기는 모드(mode6) — 슬롯이 내놓을 때만. ① 사지 높이 칸을 켜는 모드 = 학습 limb_z_live (배포는 crawl_cmd_live 행에서
     # LUT 를 돈다) ② LimbLut.h 의 표 = 그 head commit 의 limb_lut_data. (명령 봉투는 위 cmd.modeN 이 본다.)

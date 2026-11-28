@@ -2,9 +2,11 @@
 //   골든 = tests/golden_mode5_driver.inc (gen_mode5_presets_header.py 가 파이썬 GoalDriver 를 돌려 만든다).
 //   g++ -std=gnu++17 -O2 -Wall -Wextra -Werror=switch -I../include test_mode5_driver.cpp -o /tmp/t && /tmp/t
 #include "Mode5Driver.h"
+#include "Mode5PresetsCup.h"
 #include <cmath>
 #include <cstdio>
 #include "golden_mode5_driver.inc"
+#include "golden_mode5_driver_cup.inc"
 
 static int g_fail = 0;
 static void chk(bool c, const char* what) { std::printf("  %s %s\n", c ? "ok  " : "FAIL", what); if (!c) ++g_fail; }
@@ -41,5 +43,36 @@ int main() {
   int n_keys = 0;
   for (const m5::Preset& p : m5::PRESETS) if (p.key != '\0') { ++n_keys; chk(m5::preset_by_key(p.key) >= 0, p.name); }
   chk(n_keys == 6 && m5::preset_by_key('1') < 0 && m5::preset_by_key('w') < 0, "자세 키 6개, 모드·조작 키와 안 겹침");
+
+  // 3) 컵 판(2026-11-28): 골든 = 컵 학습 원장의 GoalDriver(tests/golden_mode5_driver_cup.inc)
+  g1::Mode5Driver dc(kGoldenM5CupDt, &m5::PRESETS_CUP);
+  double worst_c = 0.0; int bad_c = 0;
+  for (int i = 0; i < kGoldenM5CupN; ++i) {
+    const GoldenStepCup& s = kGoldenM5Cup[i];
+    if (s.reset) dc.reset();
+    if (s.press >= 0) dc.press(s.press);
+    const g1::Mode5Driver::Cmd c = dc.tick(s.z, {s.g[0], s.g[1], s.g[2]});
+    for (int k = 0; k < m5::CMD_DIM; ++k) {
+      const double e = std::fabs(double(c[k]) - double(s.cmd[k]));
+      if (e > worst_c) worst_c = e;
+      if (e > 1e-6 && bad_c < 5) { std::printf("  cup step %d slot %d: cpp %.7f py %.7f\n", i, k, c[k], s.cmd[k]); ++bad_c; }
+    }
+    if (dc.holding() != bool(s.hold) && bad_c < 5) { std::printf("  cup step %d hold: cpp %d py %d\n", i, dc.holding(), s.hold); ++bad_c; }
+  }
+  std::printf("[m5 golden cup] %d steps, worst %.2e\n", kGoldenM5CupN, worst_c);
+  chk(bad_c == 0, "컵 골든: 명령·hold 가 컵 원장 GoalDriver 와 같다");
+  chk(&g1::Mode5Driver().table() == &m5::PRESETS && &dc.table() == &m5::PRESETS_CUP, "표 선택: 기본 = PRESETS · 컵 = PRESETS_CUP");
+  // 드러누움 6 s 유지 → 컵 판만 t_goal 이 1.25 에서 멈춘다(기본 판은 T_GOAL_MAX 까지)
+  const int lie = m5::preset_by_key('n');
+  auto lie_tgoal = [&](const g1::Mode5Driver::Table* tab) {
+    g1::Mode5Driver d6(0.02, tab);
+    d6.press(lie);
+    const m5::Preset& p = (*tab)[lie];
+    float t_goal = 0.f;
+    for (int t = 0; t < 300; ++t) t_goal = d6.tick(p.z, p.g_pelvis_unit)[m5::SLOT_T_GOAL];
+    return t_goal;
+  };
+  chk(std::fabs(lie_tgoal(&m5::PRESETS_CUP) - 1.25f) < 1e-6f, "컵 판 드러누움 유지 t_goal = 1.25 에서 멈춤");
+  chk(std::fabs(lie_tgoal(&m5::PRESETS) - float(m5::T_GOAL_MAX)) < 1e-6f, "기본 판 드러누움 유지 t_goal = T_GOAL_MAX 까지");
   return g_fail ? 1 : 0;
 }

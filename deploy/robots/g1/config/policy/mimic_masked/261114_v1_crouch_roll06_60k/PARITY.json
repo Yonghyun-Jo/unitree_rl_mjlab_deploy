@@ -2,7 +2,7 @@
  "tool": "deploy/scripts/check_slot_parity.py",
  "tool_version": 1,
  "slot": "261114_v1_crouch_roll06_60k",
- "checked_at": "2026-11-14T20:33:04",
+ "checked_at": "2026-11-28T22:31:04",
  "verdict": "PASS",
  "counts": {
   "PASS": 39,
@@ -13,10 +13,10 @@
   "deploy_yaml_sha256": "637641ca760e537c78fb938b136b1cf913d0b72377a8dbfb43d727c41d8aaa62"
  },
  "context_sha256": {
-  "deploy/robots/g1/src/State_Mimic.cpp": "e076ff885d36f28f3871a1dbc5ee3b31aaa8141adbd3b7bfb8755d9d6afc1c2f",
+  "deploy/robots/g1/src/State_Mimic.cpp": "41a3bee5244abaef42bcc13dbf11fb6448fd677383e97b6bc7974c4f95b60412",
   "deploy/include/isaaclab/envs/mdp/observations/observations.h": "6b3fb08a75ef44600aa222ef131b66d4404968c0f2b0f9879bd091920a4ee5e5",
   "deploy/robots/g1/include/ModeTable.h": "fd3dfb19a7452836124c9b0ad7372fd00f493b30c33eac04a87ae69f427c0ff6",
-  "deploy/robots/g1/include/DeployFeatures.h": "d78097f718d8e5430dc8ba3680df262b76b88e69d73d6c3ea660292b85d9cef4",
+  "deploy/robots/g1/include/DeployFeatures.h": "f29beafe9a5efd448c24e1901d3e25f250fedee3897a30d1c32e9c3b53f6d80d",
   "deploy/robots/g1/include/MaskedLocoController.h": "3e9e2fd4ec7c06ebbdf2df88edd35d07c9120ee3d6d0df2bffbaa43163a642be",
   "deploy/robots/g1/include/GaitLut.h": "617944f093d821f1d31c7886f7a12ccb577564465bb195f769196de11bf22c35",
   "simulate/config.yaml": "2990b4779256d5e2319bafe133de46a1ad987b39b334e3fd4583b14262003a18",
@@ -27,9 +27,9 @@
   "mode9": "751480f17aadaffa1021620f78fff83bb1e76e5d"
  },
  "mjlab": "/home/piene/mjlab1.4/mjlab_g1_crouch",
- "deploy_repo_head": "36af7f4",
+ "deploy_repo_head": "ab89797",
  "known_used": [],
- "elapsed_s": 0.14,
+ "elapsed_s": 0.12,
  "rows": [
   {
    "no": "1.1",
@@ -427,7 +427,7 @@
    "id": "cfg.requires",
    "item": "requires ⊆ 이 소스가 아는 기능",
    "train": "deploy.yaml requires 11개",
-   "deploy": "DeployFeatures.h known() 15개",
+   "deploy": "DeployFeatures.h known() 18개",
    "verdict": "PASS",
    "note": ""
   },

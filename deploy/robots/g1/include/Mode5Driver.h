@@ -8,6 +8,8 @@
 //               hold_z_mask_s >= 0 이면 그 초가 지나면 0 으로 «놓고» t_goal 을 리셋한다)
 //               + t_goal = min(t, T_GOAL_MAX), 단 유지에서 hold_t_goal_max >= 0 이면 그 값이 상한.
 //               + t_goal = min(t, T_GOAL_MAX). 그 뒤 t += dt.
+// 표 = 생성자에서 고른다(기본 m5::PRESETS). 컵 판 = m5::PRESETS_CUP(Mode5PresetsCup.h, 슬롯 deploy.yaml `mode5_presets: cup`
+//   — 2026-11-28). 두 판은 상수 · 키 · 이름 · 순서가 같고(그 헤더의 static_assert) 자세마다 cmd · 유지 상한만 다르다.
 // 🔴 수치 규약까지 같게 한다: 시간·도착 누적·높이 차는 double(파이썬 float), g 내적은 float(torch float32).
 //    이 규약이 어긋나면 도착 틱이 하나 밀려 hold 전환 시각이 달라진다 — 골든이 그것을 잡는다.
 #include "Mode5Presets.h"
@@ -32,8 +34,10 @@ namespace g1 {
 class Mode5Driver {
  public:
   using Cmd = std::array<float, m5::CMD_DIM>;
+  using Table = std::array<m5::Preset, m5::N_PRESETS>;
 
-  explicit Mode5Driver(double dt = 0.02) : dt_(dt) {}
+  explicit Mode5Driver(double dt = 0.02, const Table* table = &m5::PRESETS) : dt_(dt), table_(table) {}
+  const Table& table() const { return *table_; }
 
   // 버튼 = 새 목표. 같은 자세를 다시 눌러도 새 목표(트랜짓 재시작) — 학습의 «목표가 바뀌면 t_goal 리셋».
   bool press(int preset) {
@@ -50,7 +54,7 @@ class Mode5Driver {
   bool standing_hold() const { return preset_ == m5::ENTER_PRESET && hold_; }
 
   bool arrived(double z_now, const std::array<float, 3>& g) const {
-    const m5::Preset& p = m5::PRESETS[preset_];
+    const m5::Preset& p = (*table_)[preset_];
     const double dz = std::fabs(z_now - p.z);
     if (dz < m5::TOL) return true;
     const float dot = g[0] * p.g_pelvis_unit[0] + g[1] * p.g_pelvis_unit[1] + g[2] * p.g_pelvis_unit[2];
@@ -62,7 +66,7 @@ class Mode5Driver {
   Cmd tick(double z_now, const std::array<float, 3>& g) {
     Cmd cmd{};
     if (!active()) return cmd;
-    const m5::Preset& p = m5::PRESETS[preset_];
+    const m5::Preset& p = (*table_)[preset_];
     if (!hold_) {
       arrive_ = arrived(z_now, g) ? arrive_ + dt_ : 0.0;
       if (arrive_ >= m5::HOLD_S) { hold_ = true; t_ = 0.0; arrive_ = 0.0; }
@@ -83,6 +87,7 @@ class Mode5Driver {
 
  private:
   double dt_;
+  const Table* table_;
   int preset_ = -1;
   bool hold_ = false, released_ = false;
   double t_ = 0.0, arrive_ = 0.0;

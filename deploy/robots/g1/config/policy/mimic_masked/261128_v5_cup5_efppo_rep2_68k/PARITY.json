@@ -2,22 +2,22 @@
  "tool": "deploy/scripts/check_slot_parity.py",
  "tool_version": 1,
  "slot": "261128_v5_cup5_efppo_rep2_68k",
- "checked_at": "2026-11-28T10:44:30",
+ "checked_at": "2026-11-28T22:27:31",
  "verdict": "PASS",
  "counts": {
-  "PASS": 38,
+  "PASS": 39,
   "WARN": 1,
   "SKIP": 2
  },
  "fresh": {
   "onnx_md5": "9c8d6200758357c4112d59672a29fdf2",
-  "deploy_yaml_sha256": "52d6252aa56b53d440915ac0c0959e1d6dba52227a52e5d21161d27f0ebc037a"
+  "deploy_yaml_sha256": "aaed71051979b4960ab721b84aebbbbec9f4376b9e262a097717ad3e8e80c16a"
  },
  "context_sha256": {
-  "deploy/robots/g1/src/State_Mimic.cpp": "b8f9e57cbec4cc6ff47a749ba6616c8f7416d7db76d2f0d4132f6e58c1092518",
+  "deploy/robots/g1/src/State_Mimic.cpp": "41a3bee5244abaef42bcc13dbf11fb6448fd677383e97b6bc7974c4f95b60412",
   "deploy/include/isaaclab/envs/mdp/observations/observations.h": "6b3fb08a75ef44600aa222ef131b66d4404968c0f2b0f9879bd091920a4ee5e5",
   "deploy/robots/g1/include/ModeTable.h": "fd3dfb19a7452836124c9b0ad7372fd00f493b30c33eac04a87ae69f427c0ff6",
-  "deploy/robots/g1/include/DeployFeatures.h": "f62844aea86edeec7b5537bbbb2347c29d4c30fa26f47a488104a8834496b805",
+  "deploy/robots/g1/include/DeployFeatures.h": "f29beafe9a5efd448c24e1901d3e25f250fedee3897a30d1c32e9c3b53f6d80d",
   "deploy/robots/g1/include/MaskedLocoController.h": "3e9e2fd4ec7c06ebbdf2df88edd35d07c9120ee3d6d0df2bffbaa43163a642be",
   "deploy/robots/g1/include/GaitLut.h": "617944f093d821f1d31c7886f7a12ccb577564465bb195f769196de11bf22c35",
   "simulate/config.yaml": "2990b4779256d5e2319bafe133de46a1ad987b39b334e3fd4583b14262003a18",
@@ -28,9 +28,9 @@
   "mode5": "6baaec96dcbaa0fce3022f589534d0c9459ff56d"
  },
  "mjlab": "/home/piene/mjlab1.4/mjlab_g1_final",
- "deploy_repo_head": "1756347",
+ "deploy_repo_head": "ab89797",
  "known_used": [],
- "elapsed_s": 3.35,
+ "elapsed_s": 0.15,
  "rows": [
   {
    "no": "1.1",
@@ -395,6 +395,16 @@
   {
    "no": "4.2",
    "group": "4 명령·gait",
+   "id": "cmd.mode5_presets",
+   "item": "mode5 버튼 표 (deploy.yaml mode5_presets)",
+   "train": "mode5_cmd_dir mode5_cmd_graphC_cupR_supstart → cup · 학습 @6baaec9",
+   "deploy": "cup (Mode5PresetsCup.h @39168a975208)",
+   "verdict": "PASS",
+   "note": ""
+  },
+  {
+   "no": "4.3",
+   "group": "4 명령·gait",
    "id": "cmd.limb_z_src",
    "item": "사지 높이 칸을 켜는 모드 (학습 limb_z_live ↔ 배포 crawl 행)",
    "train": "limb_z_live 모드 [6] @82e5995",
@@ -403,7 +413,7 @@
    "note": ""
   },
   {
-   "no": "4.3",
+   "no": "4.4",
    "group": "4 명령·gait",
    "id": "gait.lut_header",
    "item": "GaitLut.h 배열 == 학습 gait_lut_data",
@@ -413,7 +423,7 @@
    "note": "gen_gait_lut_header --check: 표는 같다 (숫자 바이트 동일)."
   },
   {
-   "no": "4.4",
+   "no": "4.5",
    "group": "4 명령·gait",
    "id": "cfg.imu_cal",
    "item": "IMU 보정 (projected_gravity 를 바꾼다)",
@@ -423,17 +433,17 @@
    "note": ""
   },
   {
-   "no": "4.5",
+   "no": "4.6",
    "group": "4 명령·gait",
    "id": "cfg.requires",
    "item": "requires ⊆ 이 소스가 아는 기능",
-   "train": "deploy.yaml requires 12개",
-   "deploy": "DeployFeatures.h known() 17개",
+   "train": "deploy.yaml requires 13개",
+   "deploy": "DeployFeatures.h known() 18개",
    "verdict": "PASS",
    "note": ""
   },
   {
-   "no": "4.6",
+   "no": "4.7",
    "group": "4 명령·gait",
    "id": "tierb.stamp",
    "item": "추적 패리티 (sim2sim obs 덤프 vs 학습 함수)",

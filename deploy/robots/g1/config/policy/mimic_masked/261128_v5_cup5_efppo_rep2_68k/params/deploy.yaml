@@ -26,10 +26,15 @@ requires:
   - ground_safety       # 🔴 넘어짐·qd_warn 을 표의 안전 등급으로 (mode4·5 = GroundCapable)
   - limb_z_obs        # 🔴 관측 항 ref_limb_height(4) — v6final 이후 base 의 계약
   - slot_fallback     # 🔴 mode1 없는 한 skill 슬롯 — 안전 폴백 = 첫 모드(직립 버튼 · 명령만으로 서서 걷기). 옛 바이너리는 기동 거부
+  - mode5_presets_cup # 🔴 mode5 버튼 표 = 컵 판(아래 mode5_presets: cup). 옛 바이너리는 키를 조용히 무시하고 기본 표를 준다
 
 # 이 슬롯(ONNX)이 아는 모드 = [5] (5 ground). 안전 폴백 = mode5 «ground» (직립 버튼(자세 모드)).
 # ONNX 안의 다른 모드 칸(head 없음 = 학습 안 한 base)은 이 슬롯이 내놓지 않는다 — 그 키는 «이 슬롯이 모르는 모드» 로 거부.
 modes: [5]
+
+# mode5 버튼 표 = 컵 판(Mode5PresetsCup.h): 이 head 는 컵 팔(R_hand · R_elbow) «닿지 마라» 명령표(mode5_cmd_graphC_cupR_supstart)와
+# 드러누움 유지 t_goal 1.25 s 상한으로 학습했다. 기본 표면 누워 기다리다 2.4 s 쯤 옆으로 돌아눕는다(11-22 sim2sim). 2026-11-28.
+mode5_presets: cup
 
 joint_ids_map: [0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28]
 step_dt: 0.02
