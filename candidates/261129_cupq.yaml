@@ -1,0 +1,16 @@
+# 컵 네발 기립 E5 67,999 — 아케이드 네발 K 시험용(시뮬 전용, 실기 아님). 계획 = ~/g1_arcade_cupq docs/superpowers/plans/2026-11-29-g1-arcade-cup-quad.md
+day: 261129
+candidates:
+  - alias: v1
+    label: cupq_e5_68k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: logs/rsl_rl/g1_student/2026-11-28_23-44-29_m5e_qstart_ins1_pq6_efppo_d05_psi80_lr3e5_from58k_10k/model_67999.pt
+    modes: [5]
+    summary: "컵 네발 기립 E5 67,999 — 아케이드 네발 K 시험용(시뮬 전용)"
+    watch: ["시뮬 전용"]
+    note: "skill5 컵 들고 네발 → 기립 EFPPO head(E5, cup_auto 네발 출발 qstart_v1 · 시작 1 s 가만히 뒤 컵 · IK 팔 pq_v6). 학습 sim(measure_pq 속도 0 · 시드 0+1 · 측정 물리 real_torso): 무넘침 65.8 % ±1.2 · 일어섬 95.2 % · p90 ψ 65.5°. 학습 충돌 모델 = 기본(train_args collision_model 없음). 버튼 표 = 컵 네발 판(mode5_presets cupq: x 유지 z_mask 0 · t_goal 3.0). 원장 = aiws mjlab_g1_motion/experiments/261122_cup_prone_quad_getup.md."
