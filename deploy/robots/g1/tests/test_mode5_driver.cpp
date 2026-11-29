@@ -3,8 +3,10 @@
 //   g++ -std=gnu++17 -O2 -Wall -Wextra -Werror=switch -I../include test_mode5_driver.cpp -o /tmp/t && /tmp/t
 #include "Mode5Driver.h"
 #include "Mode5PresetsCup.h"
+#include "Mode5PresetsCupQ.h"
 #include <cmath>
 #include <cstdio>
+#include <cstring>
 #include "golden_mode5_driver.inc"
 #include "golden_mode5_driver_cup.inc"
 
@@ -103,6 +105,33 @@ int main() {
   {  // press_hold_out_of_range
     g1::Mode5Driver h;
     chk(!h.press_hold(-1) && !h.press_hold(m5::N_PRESETS) && !h.active(), "범위 밖 press_hold 거부");
+  }
+  // 5) 컵 네발 판(2026-11-29, Mode5PresetsCupQ.h): x 를 뺀 행 = 컵 판 · x 행 = 학습 네발 유지(z_mask 0 · 상한 없음)
+  {  // cupq_rows_equal_cup_except_x
+    bool same = true;
+    for (int i = 0; i < m5::N_PRESETS; ++i) {
+      if (i == qx) continue;
+      const m5::Preset &a = m5::PRESETS_CUPQ[i], &b = m5::PRESETS_CUP[i];
+      same = same && std::strcmp(a.name, b.name) == 0 && a.key == b.key && a.z == b.z && a.transit_z_mask == b.transit_z_mask &&
+             a.hold_z_mask == b.hold_z_mask && a.hold_z_mask_s == b.hold_z_mask_s && a.hold_t_goal_max == b.hold_t_goal_max &&
+             a.g_pelvis_unit == b.g_pelvis_unit && a.cmd == b.cmd && a.n == b.n;
+    }
+    chk(same, "컵 네발 판: x 를 뺀 행이 컵 판과 같다");
+  }
+  {  // cupq_x_row
+    const m5::Preset &a = m5::PRESETS_CUPQ[qx], &b = m5::PRESETS_CUP[qx];
+    chk(a.transit_z_mask == 0.0f && a.hold_z_mask == 0.0f && a.hold_z_mask_s == -1.0 && a.hold_t_goal_max == -1.0 &&
+        a.cmd == b.cmd && a.g_pelvis_unit == b.g_pelvis_unit && a.z == b.z, "컵 네발 판 x 행 = z_mask 0 · 상한 없음 · cmd 는 컵 판 그대로");
+  }
+  {  // cupq_press_hold_x
+    g1::Mode5Driver h(0.02, &m5::PRESETS_CUPQ);
+    h.press_hold(qx);
+    bool ok = true;
+    for (int t = 0; t < 150; ++t) {
+      const g1::Mode5Driver::Cmd c = h.tick(0.42, {0.9f, 0.f, -0.43f});
+      ok = ok && c[m5::SLOT_Z_MASK] == 0.0f && c[m5::SLOT_T_GOAL] == 3.0f;
+    }
+    chk(ok, "컵 네발 판 press_hold(x): 150 tick 내내 z_mask 0 · t_goal 3.0");
   }
   return g_fail ? 1 : 0;
 }
