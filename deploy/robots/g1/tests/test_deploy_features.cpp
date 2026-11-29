@@ -26,6 +26,7 @@ int main()
     chk(has("obs_contract"), "obs_contract 를 안다");
     chk(has("gait_mode_table"), "gait_mode_table 을 안다 (c3e103f 로 구현됨)");
     chk(!has("gait_mode_table_v99"), "없는 기능은 모른다고 한다");
+    chk(has("mode5_presets_cup") && has("mode5_presets_cupq"), "컵 판 · 컵 네발 판 버튼 표를 안다 (2026-11-29)");
     chk(!has(""), "빈 이름은 «안다» 가 아니다");
 
     std::printf("\n-- 대조 --\n");

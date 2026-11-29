@@ -634,11 +634,13 @@ def cmd_line_rows(contract_names, dep_cmd_line, onnx_meta, head_train_args, step
 
 
 M5_PRESETS_SRC = "src/mjlab_g1_motion/mode5_presets.py"
-M5_HEADERS = {"default": "deploy/robots/g1/include/Mode5Presets.h", "cup": "deploy/robots/g1/include/Mode5PresetsCup.h"}
+M5_HEADERS = {"default": "deploy/robots/g1/include/Mode5Presets.h", "cup": "deploy/robots/g1/include/Mode5PresetsCup.h",
+              "cupq": "deploy/robots/g1/include/Mode5PresetsCupQ.h"}
+M5_CUP_FAMILY = ("cup", "cupq")   # 컵 팔 «닿지 마라» 학습 head 가 쓸 수 있는 판(cupq = 컵 판 + 네발 유지 x 행, 2026-11-29)
 
 
 def mode5_presets_rows(mjlab, head_ta, head_commit, dep, read=None, git=None):
-    """mode5 버튼 표(기능 mode5_presets_cup, 2026-11-28)의 행 — [(rid, 항목, 학습/원장, 배포, 판정, 메모)].
+    """mode5 버튼 표(기능 mode5_presets_cup · mode5_presets_cupq, 2026-11-28 · 29)의 행 — [(rid, 항목, 학습/원장, 배포, 판정, 메모)].
     학습 = mode5 head 의 train_args `mode5_cmd_dir`(컵 팔 «닿지 마라» 로 바꾼 표 = 이름에 `cupR`, make_cup_cmd_tables) ·
     배포 = deploy.yaml `mode5_presets`(없음 = default). 컵 판이면 requires 에 mode5_presets_cup 이 있어야 하고(옛 바이너리는
     이 키를 조용히 무시하고 기본 표를 쓴다), 헤더 원장 commit 의 mode5_presets.py 가 head 학습 commit 의 것과 같아야 한다."""
@@ -653,17 +655,26 @@ def mode5_presets_rows(mjlab, head_ta, head_commit, dep, read=None, git=None):
     if not head_ta:
         probs.append("mode5 head 의 train_args.json 을 못 읽음")
     if got not in M5_HEADERS:
-        probs.append("deploy.yaml mode5_presets '%s' 는 모르는 값(default · cup)" % got)
-    elif got != want:
+        probs.append("deploy.yaml mode5_presets '%s' 는 모르는 값(default · cup · cupq)" % got)
+    elif got != want and not (want == "cup" and got in M5_CUP_FAMILY):
         probs.append("학습 명령표 %s(%s) 인데 배포 버튼 표 %s" % (want, os.path.basename(cmd_dir) or "기록 없음", got))
-    if got == "cup" and "mode5_presets_cup" not in reqs:
-        probs.append("mode5_presets: cup 인데 requires 에 mode5_presets_cup 이 없다(옛 바이너리는 기본 표로 조용히 돈다)")
+    if got in M5_CUP_FAMILY and "mode5_presets_" + got not in reqs:
+        probs.append("mode5_presets: %s 인데 requires 에 mode5_presets_%s 이 없다(옛 바이너리는 기본 표로 조용히 돈다)" % (got, got))
     hdr = read(M5_HEADERS.get(got, M5_HEADERS["default"])) or ""
     m = re.search(r"mode5_presets\.py @ ([0-9a-f]{7,40})", hdr)
     hdr_commit = m.group(1) if m else None
-    if got == "cup":
+    if got == "cupq":   # 컵 네발 판의 x 행 = 네발 출발 학습의 시작 유지 행(start_hold_rows) — 그 head 만, 같은 행 파일로
+        if "qstart" not in os.path.basename(cmd_dir.rstrip("/")):
+            probs.append("컵 네발 판(cupq)은 네발 출발 학습(명령표 이름에 qstart) head 만 — 이 head 는 %s" % (os.path.basename(cmd_dir) or "기록 없음"))
+        ms = re.search(r"qstart_v1\.npz\(sha256 ([0-9a-f]{12})\)", hdr)
+        ta_sha = str(ta.get("mode5_start_hold_rows_sha256") or "")
+        if not ms:
+            probs.append("Mode5PresetsCupQ.h 의 시작 유지 행 sha 를 못 읽음")
+        elif ta_sha and not ta_sha.startswith(ms.group(1)):
+            probs.append("헤더 근거 시작 유지 행 sha %s 와 head 학습 %s 가 다르다 — 컵 네발 판을 다시 생성할 것" % (ms.group(1), ta_sha[:12]))
+    if got in M5_CUP_FAMILY:
         if not hdr_commit:
-            probs.append("Mode5PresetsCup.h 의 원장 commit 을 못 읽음(+dirty 로 생성했나)")
+            probs.append("%s 의 원장 commit 을 못 읽음(+dirty 로 생성했나)" % os.path.basename(M5_HEADERS[got]))
         elif not head_commit:
             probs.append("mode5 head 의 학습 commit 을 모른다")
         else:

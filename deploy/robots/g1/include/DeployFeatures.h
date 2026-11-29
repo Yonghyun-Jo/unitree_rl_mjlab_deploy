@@ -55,6 +55,9 @@ inline const std::vector<std::string>& known()
         //   모든 자세 «닿지 마라» · 드러누움 유지 t_goal 1.25 s 상한)으로. 옛 바이너리는 이 키를 «조용히 무시» 하고 기본 표를
         //   준다(컵 head 가 누워 기다리다 2.4 s 쯤 옆으로 돌아눕는다, 11-22 sim2sim) -> 컵 판 슬롯은 이 기능을 요구한다.
         "mode5_presets_cup",
+        // 2026-11-29: mode5_presets: cupq — 컵 네발 판(Mode5PresetsCupQ.h: 컵 판 + 네발 기기 x 행 = 학습 네발 유지 z_mask 0 ·
+        //   유지 상한 없음). 컵 네발 기립 head(네발 출발 학습)의 슬롯이 요구한다. 옛 바이너리는 기본 표로 조용히 돈다.
+        "mode5_presets_cupq",
         // 넘어짐·qd_warn 을 표의 안전 등급으로 가른다(SafetyPolicy.h). 2026-09-22. GroundCapable 모드의
         //   넘어짐 판정 관문: 클립 재생 = 클립 현재 프레임 골반 기울기 < 57.3° (이력 안 봄) · mode5 = «명령 직립 ∧
         //   최근 1 s 에 섰음(z_fk ≥ 0.65 ∧ 기울기 < 57.3°)» · 명령에 자세가 없는 모드 = 판정 안 함.
