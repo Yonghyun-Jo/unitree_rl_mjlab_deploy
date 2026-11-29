@@ -8,6 +8,9 @@
 //               hold_z_mask_s >= 0 이면 그 초가 지나면 0 으로 «놓고» t_goal 을 리셋한다)
 //               + t_goal = min(t, T_GOAL_MAX), 단 유지에서 hold_t_goal_max >= 0 이면 그 값이 상한.
 //               + t_goal = min(t, T_GOAL_MAX). 그 뒤 t += dt.
+//   press_hold(p) → 곧장 유지 · t = T_GOAL_MAX · 도착 판정 없음 (2026-11-29). 학습 네발 유지 행(시작 유지 행 ·
+//               명령표 quad_hold)은 «그 자세 그대로 · t_goal 3.0» 이라, 이미 그 자세에 있는 로봇에 그 명령을 그대로 준다.
+//               파이썬 GoalDriver 에는 없다(골든 밖) — 시험 = tests/test_mode5_driver.cpp 절 4.
 // 표 = 생성자에서 고른다(기본 m5::PRESETS). 컵 판 = m5::PRESETS_CUP(Mode5PresetsCup.h, 슬롯 deploy.yaml `mode5_presets: cup`
 //   — 2026-11-28). 두 판은 상수 · 키 · 이름 · 순서가 같고(그 헤더의 static_assert) 자세마다 cmd · 유지 상한만 다르다.
 // 🔴 수치 규약까지 같게 한다: 시간·도착 누적·높이 차는 double(파이썬 float), g 내적은 float(torch float32).
@@ -43,6 +46,12 @@ class Mode5Driver {
   bool press(int preset) {
     if (preset < 0 || preset >= m5::N_PRESETS) return false;
     preset_ = preset; hold_ = false; t_ = 0.0; arrive_ = 0.0; released_ = false;
+    return true;
+  }
+  // 곧장 유지(머리 주석 press_hold). 유지 명령 = 프리셋 hold_z_mask · t_goal = min(T_GOAL_MAX, 유지 상한).
+  bool press_hold(int preset) {
+    if (preset < 0 || preset >= m5::N_PRESETS) return false;
+    preset_ = preset; hold_ = true; t_ = m5::T_GOAL_MAX; arrive_ = 0.0; released_ = false;
     return true;
   }
   void reset() { preset_ = -1; hold_ = false; t_ = 0.0; arrive_ = 0.0; released_ = false; }

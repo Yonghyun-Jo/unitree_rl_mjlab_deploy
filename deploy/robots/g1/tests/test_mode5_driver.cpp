@@ -74,5 +74,35 @@ int main() {
   };
   chk(std::fabs(lie_tgoal(&m5::PRESETS_CUP) - 1.25f) < 1e-6f, "컵 판 드러누움 유지 t_goal = 1.25 에서 멈춤");
   chk(std::fabs(lie_tgoal(&m5::PRESETS) - float(m5::T_GOAL_MAX)) < 1e-6f, "기본 판 드러누움 유지 t_goal = T_GOAL_MAX 까지");
+
+  // 4) press_hold(2026-11-29): 곧장 유지 · t_goal 포화 — 학습 네발 유지 행(시작 유지 · 표 quad_hold = t_goal 3.0)
+  const int qx = m5::preset_by_key('x'), qz = m5::preset_by_key('z');
+  {  // press_hold_is_saturated_hold
+    g1::Mode5Driver h(0.02, &m5::PRESETS);
+    const m5::Preset& p = m5::PRESETS[qx];
+    const float want = float(p.hold_t_goal_max >= 0.0 ? std::min(m5::T_GOAL_MAX, p.hold_t_goal_max) : m5::T_GOAL_MAX);
+    chk(h.press_hold(qx), "press_hold(x) 받음");
+    g1::Mode5Driver::Cmd c = h.tick(0.0, {0.f, 0.f, -1.f});
+    chk(h.holding() && c[m5::SLOT_T_GOAL] == want && c[m5::SLOT_Z_MASK] == p.hold_z_mask, "press_hold 첫 tick = 유지 · t_goal 포화");
+    bool same = true;
+    for (int t = 0; t < 100; ++t) {
+      c = h.tick(0.0, {0.f, 0.f, -1.f});
+      same = same && h.holding() && c[m5::SLOT_T_GOAL] == want;
+    }
+    chk(same, "press_hold 뒤 100 tick 유지 · t_goal 그대로(도착 판정 안 함)");
+  }
+  {  // press_hold_then_press_is_normal_transit
+    g1::Mode5Driver h(0.02, &m5::PRESETS);
+    h.press_hold(qx);
+    h.tick(0.42, {0.f, 0.f, -1.f});
+    h.press(qz);
+    const g1::Mode5Driver::Cmd c = h.tick(0.42, {0.f, 0.f, -1.f});
+    chk(!h.holding() && c[m5::SLOT_T_GOAL] == 0.0f && c[m5::SLOT_Z_MASK] == m5::PRESETS[qz].transit_z_mask,
+        "press_hold 뒤 press(z) = 보통 전이(t_goal 0 부터)");
+  }
+  {  // press_hold_out_of_range
+    g1::Mode5Driver h;
+    chk(!h.press_hold(-1) && !h.press_hold(m5::N_PRESETS) && !h.active(), "범위 밖 press_hold 거부");
+  }
   return g_fail ? 1 : 0;
 }
