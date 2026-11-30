@@ -2593,6 +2593,9 @@ void State_Mimic::arcade_policy_loop_()
         it.jname = &jname;
         it.dropped_event_bits = A.window_dropped_bits();     // 정책 스레드 소유 계수 — 여기(정책 스레드)서 읽는다
         it.dropped_event_count = A.window_dropped_count();
+        it.pick_count = A.pick_count();
+        it.pick_refused = A.pick_refused();
+        it.picks = A.picks();
         if (g_arc_log->post(it)) {
             bad_ticks = 0;
             skipped = 0;

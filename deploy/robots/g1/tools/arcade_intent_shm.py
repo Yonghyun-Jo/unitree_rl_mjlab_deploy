@@ -35,6 +35,36 @@ assert REAL_EVENT_MASK == sum(EVENT_BITS.values())
 
 assert struct.calcsize(FMT) == SIZE and len(FIELDS) == len(FMT) - 1
 
+# 후보 꾸러미 고르기(= C++ INTENT_EV_PICK): events 의 맨 위 비트가 서면 이벤트 비트가 아니라
+# PICK_FLAG | (후보 role 번호 << 8) | 후보 번호. 번호 = 이름표 파일 candidates 순서(g1_ctrl 이 기동 때 쓴다).
+PICK_FLAG = 0x80000000
+
+
+def _cands(names):
+    c = names.get("candidates") if isinstance(names, dict) else None
+    return [x for x in c if isinstance(x, dict) and isinstance(x.get("ids"), list)] if isinstance(c, list) else []
+
+
+def pick_word(names, ev):
+    """«pick:<role>:<번호>» → 고르기 낱말, 이름표에 그 role · 번호가 없거나 형식이 틀리면 None."""
+    parts = ev.split(":") if isinstance(ev, str) else []
+    if len(parts) != 3 or parts[0] != "pick" or not parts[2].isdigit():
+        return None
+    idx = int(parts[2])
+    for k, c in enumerate(_cands(names)):
+        if c.get("role") == parts[1]:
+            return (PICK_FLAG | (k << 8) | idx) if (k < 8 and 0 <= idx < min(16, len(c["ids"]))) else None
+    return None
+
+
+def decode_picks(names, word):
+    """상태 칸 picks 낱말 → {role: {"index": 번호, "id": 꾸러미}} (이름표가 없으면 빈 dict)."""
+    out = {}
+    for k, c in enumerate(_cands(names)[:8]):
+        i = (int(word) >> (4 * k)) & 15
+        out[str(c.get("role"))] = {"index": i, "id": c["ids"][i] if i < len(c["ids"]) else None}
+    return out
+
 _state = {"seeded": False, "seq": 0, "event_seq": 0, "events": 0, "event_t": 0.0}
 _mono = time.monotonic          # 시험이 바꿔 끼운다
 

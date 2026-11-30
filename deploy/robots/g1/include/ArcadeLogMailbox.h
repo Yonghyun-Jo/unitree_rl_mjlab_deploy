@@ -40,6 +40,10 @@ struct ArcadeLogItem {
   // 실기에서 안 먹는(INTENT_EV_REAL 밖) 이벤트를 버린 기록 — 이 창의 비트 OR · 횟수(ArcadeLink 창 계수, 정책 스레드에서 읽음)
   uint32_t dropped_event_bits;
   uint32_t dropped_event_count;
+  // 후보 꾸러미 고르기 — 이 체류 누적(받은 수 · 거절 수)과 지금 고른 번호 묶음(상태 칸 picks). 받은 수가 바뀐 창에 한 줄 찍는다
+  uint32_t pick_count;
+  uint32_t pick_refused;
+  uint32_t picks;
 };
 static_assert(std::is_trivially_copyable<ArcadeLogItem>::value, "post = 고정 칸 복사(할당 없음)");
 

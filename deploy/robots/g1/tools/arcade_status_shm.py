@@ -5,11 +5,11 @@ g1_ctrl 의 정책 스레드가 틱(50 Hz)마다 한 번 쓴다(include/ArcadeSt
 role · skill · notice 는 core 표(role_names() · skill_names() · notice_text(code))의 인덱스/코드다. 문자열은 칸에 없다.
 
 read(path) → magic 을 뺀 칸 전부의 dict, 아니면 None:
-  파일 없음 · 크기가 88 B 가 아님 · magic 이 0x6708 이 아님 · 안정된 프레임을 64 번 안에 못 얻음.
+  파일 없음 · 크기가 92 B 가 아님 · magic 이 0x6708 이 아님 · 안정된 프레임을 64 번 안에 못 얻음.
 낡음(정책이 멈춤)은 여기서 판정하지 않는다 — 받는 쪽이 tick 이 늘지 않는 것으로 본다.
 (상태 칸 g1_masked_status 0x6706 읽기는 status_shm.py — 별개의 칸이다.)
 
-찢긴 읽기 막기(seqlock, 쓰는 쪽은 ArcadeStatus.h 머리 주석): seq(4 B) 읽기 → 프레임(88 B) 읽기 → seq 다시 읽기. 셋이 같은
+찢긴 읽기 막기(seqlock, 쓰는 쪽은 ArcadeStatus.h 머리 주석): seq(4 B) 읽기 → 프레임(92 B) 읽기 → seq 다시 읽기. 셋이 같은
 짝수(프레임 속 seq 칸 포함)일 때만 받는다. 셋은 각각 pread 한 번이다 — 커널은 각 복사 전후로 쪽 참조를 잡고 놓는(완전 순서
 원자 연산) 길을 지나므로 세 읽기가 프로그램 순서대로 보인다고 본다(x86 은 TSO 라 원래 그렇다 · arm64 는 이 근거의 추정, 실측
 없음). 칸은 모두 4 B 정렬이라 한 칸이 반쯤 바뀐 값으로 읽히지는 않는다.
@@ -26,11 +26,11 @@ SHM_PATH = "/dev/shm/g1_arcade_status"
 NAMES_PATH = "/dev/shm/g1_arcade_names.json"   # 이름표 파일(g1_ctrl 이 기동 때 한 번 씀 — ArcadeLink.cpp). env G1_ARCADE_NAMES 로 경로가 바뀐다(쓰는 쪽)
 MAGIC = 0x6708          # 0x6701 gui v1 · 0x6702 vr · 0x6703 estop · 0x6704 gui v2 · 0x6705 relay · 0x6706 상태 칸 · 0x6707 의도 칸 과 다르다
 # < little-endian, packed. 이름 순서 = ArcadeStatus.h 칸 순서.
-FMT = "<iIIiiiiiiiiiiiiiIfffff"
+FMT = "<iIIiiiiiiiiiiiiiIfffffI"
 FIELDS = ("magic", "seq", "tick", "role", "skill", "mode", "preset", "route_step", "notice", "safety_class", "busy",
           "qd_warn", "qd_crit", "intent_stale", "rearmed", "fsm_state", "tick_us", "z_fk", "tilt_deg", "cmd_vx", "cmd_vy",
-          "cmd_wz")
-SIZE = 88
+          "cmd_wz", "picks")
+SIZE = 92
 MAX_TRIES = 64
 _SEQ_OFF = 4
 

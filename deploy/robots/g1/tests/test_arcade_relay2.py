@@ -454,3 +454,30 @@ def test_shutdown_zero_frame_is_last_write(tmp_path):
         assert (calls[-1][1] - calls[-2][1]) & 0xFFFFFFFF == 1      # 마지막 브라우저 프레임 뒤 seq 는 정확히 +1
         assert sum(1 for c in calls if c[0] == 0.0) == 1
     run(go())
+
+
+def test_pick_event_becomes_pick_word_and_state_decodes_picks(tmp_path):
+    """후보 꾸러미 고르기 «pick:<role>:<번호>» → 의도 칸 고르기 낱말 · 상태 칸 picks → {role: {index, id}}."""
+    async def go():
+        async with started(tmp_path, names=False) as relay:
+            write_names(tmp_path / "names.json", boot_id="p1", candidates=[
+                {"role": "cup", "ids": ["a0", "a1"]}, {"role": "cup_quad", "ids": ["q0", "q1", "q2"]}])
+            relay._reload_names("시험")
+            ws, hello = await connect(relay)
+            assert hello["names"]["candidates"][1]["ids"] == ["q0", "q1", "q2"]
+            await ws.send(intent(1, ev="pick:cup_quad:2", ev_seq=1))
+            await settle()
+            assert rd(tmp_path)["events"] == ish.PICK_FLAG | (1 << 8) | 2
+            for bad in ("pick:cup_quad:3", "pick:nope:0", "pick:cup:x", "pick:cup"):   # 번호 밖 · 없는 role · 형식
+                n = (await fresh_state(ws, 0.0))["dropped"]
+                seq = rd(tmp_path)["event_seq"]
+                await ws.send(intent(2, ev=bad, ev_seq=10 + len(bad)))
+                await settle()
+                assert rd(tmp_path)["event_seq"] == seq, bad           # 새 이벤트로 쓰지 않았다
+                assert (await fresh_state(ws, 0.0))["dropped"] == n + 1, bad
+            write_status(tmp_path / "status", 5, picks=(2 << 4) | 1)
+            await asyncio.sleep(0.1)
+            st = await next_state(ws)
+            assert st["st"]["picks"] == {"cup": {"index": 1, "id": "a1"}, "cup_quad": {"index": 2, "id": "q2"}}
+            await ws.close()
+    run(go())

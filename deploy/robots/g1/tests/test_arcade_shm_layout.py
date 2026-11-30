@@ -25,7 +25,7 @@ _INTENT_BRIEF = [("magic", "i"), ("seq", "I"), ("fwd", "f"), ("side", "f"), ("tu
 _STATUS_BRIEF = [("magic", "i"), ("seq", "I"), ("tick", "I"), ("role", "i"), ("skill", "i"), ("mode", "i"), ("preset", "i"),
                  ("route_step", "i"), ("notice", "i"), ("safety_class", "i"), ("busy", "i"), ("qd_warn", "i"), ("qd_crit", "i"),
                  ("intent_stale", "i"), ("rearmed", "i"), ("fsm_state", "i"), ("tick_us", "I"), ("z_fk", "f"),
-                 ("tilt_deg", "f"), ("cmd_vx", "f"), ("cmd_vy", "f"), ("cmd_wz", "f")]
+                 ("tilt_deg", "f"), ("cmd_vx", "f"), ("cmd_vy", "f"), ("cmd_wz", "f"), ("picks", "I")]
 
 
 def _src(name):
@@ -63,7 +63,7 @@ def test_status_layout_matches():
     fmt, names = _cpp_fields("ArcadeStatus.h", "ArcadeStatus")
     assert m.FMT == fmt, f"python {m.FMT} != C++ {fmt}"
     assert list(m.FIELDS) == names, f"칸 이름 순서가 다르다: {m.FIELDS} != {names}"
-    assert struct.calcsize(m.FMT) == m.SIZE == 88
+    assert struct.calcsize(m.FMT) == m.SIZE == 92
     assert names == [n for n, _ in _STATUS_BRIEF] and fmt == "<" + "".join(t for _, t in _STATUS_BRIEF)
 
 
@@ -193,7 +193,7 @@ def test_event_is_sticky_and_age_grows():
 
 def _pack_status(**over):
     import arcade_status_shm as m
-    v = dict(zip(m.FIELDS, [m.MAGIC, 4, 123] + list(range(1, 14)) + [987, 0.75, 2.5, 0.25, -0.5, 1.0]))
+    v = dict(zip(m.FIELDS, [m.MAGIC, 4, 123] + list(range(1, 14)) + [987, 0.75, 2.5, 0.25, -0.5, 1.0, 0x21]))
     v.update(over)
     return struct.pack(m.FMT, *[v[k] for k in m.FIELDS]), v
 
@@ -238,7 +238,7 @@ int main(int, char** argv) {
     ArcadeStatus s{};
     s.tick = 77; s.role = 1; s.skill = 2; s.mode = 3; s.preset = 4; s.route_step = 5; s.notice = 6; s.safety_class = 1;
     s.busy = 1; s.qd_warn = 1; s.qd_crit = 0; s.intent_stale = 1; s.rearmed = 1; s.fsm_state = 6; s.tick_us = 4000000000u;
-    s.z_fk = 0.4375f; s.tilt_deg = 67.5f; s.cmd_vx = 0.25f; s.cmd_vy = -0.125f; s.cmd_wz = 0.5f;
+    s.z_fk = 0.4375f; s.tilt_deg = 67.5f; s.cmd_vx = 0.25f; s.cmd_vy = -0.125f; s.cmd_wz = 0.5f; s.picks = 0x21u;
     s.magic = 0; s.seq = 999;
     w.write(s); w.write(s);
     return 0;
@@ -250,7 +250,7 @@ int main(int, char** argv) {
         subprocess.run([exe, p], check=True)
         want = dict(seq=6, tick=77, role=1, skill=2, mode=3, preset=4, route_step=5, notice=6, safety_class=1, busy=1,
                     qd_warn=1, qd_crit=0, intent_stale=1, rearmed=1, fsm_state=6, tick_us=4000000000,
-                    z_fk=0.4375, tilt_deg=67.5, cmd_vx=0.25, cmd_vy=-0.125, cmd_wz=0.5)
+                    z_fk=0.4375, tilt_deg=67.5, cmd_vx=0.25, cmd_vy=-0.125, cmd_wz=0.5, picks=0x21)
         assert m.read(p) == want, m.read(p)
     finally:
         shutil.rmtree(d, ignore_errors=True)

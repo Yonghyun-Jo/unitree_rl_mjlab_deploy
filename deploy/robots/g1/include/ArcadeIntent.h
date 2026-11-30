@@ -62,6 +62,12 @@ static constexpr uint32_t INTENT_EV_JUMP = 1, INTENT_EV_CRAWL = 2, INTENT_EV_GET
 static constexpr uint32_t INTENT_EV_POSTURE_Z = 64, INTENT_EV_POSTURE_N = 256;   // 숫자 1(서기) · 숫자 3(눕기)
 static constexpr uint32_t INTENT_EV_CUP = 2048;   // K — 지금 자세에 맞는 컵 정책으로(서 있음 · 누움 · 네발, 판 bt5 — 2026-11-30)
 // 실기에서 정책에 넘기는 이벤트 = 점프 · 포복 · 일어서기 + 서기(z) · 눕기(n). F(interact 32) · 자세 b/h/c · 상자(16) · 옛 눕기(8)는 버린다(사용자 결정 11-09).
+// 후보 꾸러미 고르기(2026-11-30): events 의 맨 위 비트가 서면 그 낱말은 이벤트 비트가 아니라 «고르기» 다 —
+//   events = INTENT_EV_PICK | (후보 role 번호 << 8) | 후보 번호. 번호 = 이름표 파일 candidates 순서(core Runtime::candidates()).
+//   이벤트와 같은 칸 · 같은 규칙(event_seq 가 바뀐 틱에 한 번 · 나이 500 ms · 끊김 · 조용한 구간)을 탄다. 칸 배치는 그대로(36 B).
+static constexpr uint32_t INTENT_EV_PICK = 0x80000000u;
+inline constexpr int intent_pick_role(uint32_t w) noexcept { return static_cast<int>((w >> 8) & 0xFFu); }
+inline constexpr int intent_pick_index(uint32_t w) noexcept { return static_cast<int>(w & 0xFFu); }
 static constexpr uint32_t INTENT_EV_REAL =
     INTENT_EV_JUMP | INTENT_EV_CRAWL | INTENT_EV_GETUP | INTENT_EV_POSTURE_Z | INTENT_EV_POSTURE_N | INTENT_EV_CUP;
 
@@ -82,6 +88,7 @@ struct IntentApply {
     int32_t  run = 0;
     uint32_t events = 0;                          // 이 틱에 core 로 보낼 이벤트 비트(대개 0)
     uint32_t dropped_events = 0;                  // 새 이벤트 틱에 INTENT_EV_REAL 밖이라 버린 비트(대개 0)
+    uint32_t pick = 0;                            // 이 틱의 «고르기» 낱말(INTENT_EV_PICK 이 선 events 그대로, 없으면 0)
     bool     stale = false;                       // 끊김 중(상태 칸 intent_stale)
     bool     rearmed = false;                     // 재무장 완료 상태(상태 칸 rearmed)
 };
@@ -118,8 +125,12 @@ inline IntentApply poll_intent(const ArcadeIntentFrame* f, IntentPollState& st) 
         st.last_event_seq = f->event_seq;               // 적용·버림 모두 소비
         if (ev_changed && !r.stale && !quiet && f->event_age_ms <= INTENT_EVENT_MAX_AGE_MS)
         {
-            r.events = f->events & INTENT_EV_REAL;
-            r.dropped_events = f->events & ~INTENT_EV_REAL;
+            if (f->events & INTENT_EV_PICK) {
+                r.pick = f->events;                     // 고르기 — 이벤트 비트로 읽지 않는다
+            } else {
+                r.events = f->events & INTENT_EV_REAL;
+                r.dropped_events = f->events & ~INTENT_EV_REAL;
+            }
         }
     }
 

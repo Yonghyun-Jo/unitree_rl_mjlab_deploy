@@ -380,6 +380,18 @@ static void intent_real_mask() {
     f = mk(++seq, 0, 0, 0, 0, 2048, 44, 0);
     r = poll_intent(&f, st);
     chk(r.events == 2048 && r.dropped_events == 0, "cup(K — 자세별 컵 정책, 2026-11-30) 통과");
+    chk(r.pick == 0, "이벤트 프레임에는 고르기가 없다");
+    // 후보 꾸러미 고르기: 맨 위 비트가 선 낱말은 이벤트로 읽지 않는다(아래 비트가 이벤트 비트와 겹쳐도)
+    const uint32_t w = INTENT_EV_PICK | (2u << 8) | 5u;   // 후보 role 2 · 5 번(아래 비트 5 = jump|getup 과 겹친다)
+    f = mk(++seq, 0, 0, 0, 0, w, 45, 0);
+    r = poll_intent(&f, st);
+    chk(r.pick == w && r.events == 0 && r.dropped_events == 0, "고르기 낱말은 pick 으로만");
+    chk(intent_pick_role(r.pick) == 2 && intent_pick_index(r.pick) == 5, "고르기 낱말 해독(role 2 · 5 번)");
+    r = poll_intent(&f, st);
+    chk(r.pick == 0, "같은 event_seq 는 한 번만(끈적한 낱말이 다시 적용되지 않는다)");
+    f = mk(++seq, 0, 0, 0, 0, w, 46, 501);
+    r = poll_intent(&f, st);
+    chk(r.pick == 0, "500 ms 넘은 고르기는 버린다");
 }
 
 static void event_bits_match_core() {

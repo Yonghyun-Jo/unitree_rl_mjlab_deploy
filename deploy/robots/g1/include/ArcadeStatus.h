@@ -1,11 +1,11 @@
 #pragma once
-// ArcadeStatus.h — g1_ctrl → 바깥 «아케이드 상태» 칸 /dev/shm/g1_arcade_status (magic 0x6708, 88 B). g1 전용(🅐 구역).
+// ArcadeStatus.h — g1_ctrl → 바깥 «아케이드 상태» 칸 /dev/shm/g1_arcade_status (magic 0x6708, 92 B). g1 전용(🅐 구역).
 //   State_Mimic(T8)의 정책 스레드가 틱(50 Hz)마다 한 번 쓰고, 중계가 tools/arcade_status_shm.py read() 로 읽어 브라우저로 돌려준다.
 //   role · skill · notice 는 core 표(role_names() · skill_names() · notice_text(code))의 «인덱스/코드»다 — 문자열을 칸에 싣지 않는다.
 //   safety_class 는 core 값 그대로. 칸 배치는 tools/arcade_status_shm.py FMT·FIELDS 와 같은 커밋으로만 바꾼다
 //   (tests/test_arcade_shm_layout.py 가 정규식으로 대조 — 칸은 int32_t · uint32_t · float 만).
 // 쓰는 방식은 MaskedStatus.h 와 같다: 열기·flock·ftruncate·posix_fallocate·mmap 은 기동 때 한 번(FSM 스레드), 틱 경로 write() =
-// 원자 저장 22 개뿐(syscall 0 · 할당 0 · 락 0) · seqlock(홀수 = 쓰는 중). 쓰는 쪽은 하나(flock).
+// 원자 저장 23 개뿐(syscall 0 · 할당 0 · 락 0) · seqlock(홀수 = 쓰는 중). 쓰는 쪽은 하나(flock).
 // 환경변수 G1_ARCADE_STATUS_SHM: 없음·"1" → 기본 경로 · "0" → 끔 · "/…" → 그 경로(시험).
 #include <atomic>
 #include <cerrno>
@@ -46,16 +46,17 @@ struct ArcadeStatus {            // tools/arcade_status_shm.py FMT·FIELDS 와 �
     float    cmd_vx;             // 정책이 받은 base_vel 명령
     float    cmd_vy;
     float    cmd_wz;
+    uint32_t picks;              // 후보 꾸러미에서 지금 고른 번호 묶음 — 후보 role k 의 번호 = (picks >> 4k) & 15 (core Runtime::pick_word)
 };
 #pragma pack(pop)
-static_assert(sizeof(ArcadeStatus) == 22 * 4, "ArcadeStatus = arcade_status_shm.FMT 22칸 88 바이트 (tests/test_arcade_shm_layout.py)");
+static_assert(sizeof(ArcadeStatus) == 23 * 4, "ArcadeStatus = arcade_status_shm.FMT 23칸 92 바이트 (tests/test_arcade_shm_layout.py)");
 
 static constexpr int32_t ARCADE_STATUS_MAGIC = 0x6708;   // 0x6701 gui v1 · 0x6702 vr · 0x6703 estop · 0x6704 gui v2 · 0x6705 relay · 0x6706 상태 칸 · 0x6707 의도 칸 과 다르게
 
 namespace g1::arcade_status {
 
 inline constexpr const char* DEFAULT_PATH = "/dev/shm/g1_arcade_status";
-inline constexpr int N_WORDS = 22;
+inline constexpr int N_WORDS = 23;
 inline constexpr int SEQ_WORD = 1;
 inline constexpr int MAX_READ_TRIES = 64;
 static_assert(offsetof(ArcadeStatus, seq) == SEQ_WORD * 4, "seq 낱말 번호");
@@ -144,7 +145,7 @@ public:
         return true;
     }
 
-    // 정책 스레드(50 Hz)에서 틱마다 한 번. 원자 저장 22 개 — syscall·할당·락 없음. magic·seq 칸은 여기서 채운다.
+    // 정책 스레드(50 Hz)에서 틱마다 한 번. 원자 저장 23 개 — syscall·할당·락 없음. magic·seq 칸은 여기서 채운다.
     void write(const ArcadeStatus& s) noexcept {
         Word* const w = words_;
         if (!w) return;

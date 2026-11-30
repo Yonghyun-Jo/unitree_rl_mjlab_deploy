@@ -166,6 +166,7 @@ ArcadeHost::TickOut ArcadeHost::tick(const arcade::ObservableState& s, const arc
     const float* a = idx >= 0 ? pool_->run(idx, obs.data(), static_cast<int>(obs.size())) : nullptr;
     const arcade::PdTarget pd = rt_->end_tick(a ? a : nan29_.data(), arcade::kNJ);
     info_ = rt_->tick_info();
+    picks_ = rt_->pick_word();
     bool finite = true;
     for (int i = 0; i < arcade::kNJ; ++i) {
       qf_[i] = static_cast<float>(pd.q_des[i]);
@@ -178,10 +179,23 @@ ArcadeHost::TickOut ArcadeHost::tick(const arcade::ObservableState& s, const arc
   }
   ++tick_;
   out.info = info_;
+  out.picks = picks_;
   const auto us = std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - t0).count();
   out.tick_us = us > std::numeric_limits<int>::max() ? std::numeric_limits<int>::max() : static_cast<int>(us);
   if (out.tick_us > max_tick_us_) max_tick_us_ = out.tick_us;
   return out;
+}
+
+int ArcadeHost::pick(int cand, int index) noexcept {
+  if (!open_ || !rt_) return -1;
+  const int rc = static_cast<int>(rt_->pick_candidate(cand, index));
+  picks_ = rt_->pick_word();
+  return rc;
+}
+
+const std::vector<arcade::RoleCandidates>& ArcadeHost::candidates() const noexcept {
+  static const std::vector<arcade::RoleCandidates> none;
+  return rt_ ? rt_->candidates() : none;
 }
 
 bool ArcadeHost::read_q_des(std::array<float, 29>& out) const noexcept { return q_des_.read(out); }

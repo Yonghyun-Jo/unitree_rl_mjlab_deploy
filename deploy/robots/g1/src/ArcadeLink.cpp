@@ -46,6 +46,9 @@ std::string write_names_file(const ArcadeHost& host, const std::string& slot, co
   j["bundle"] = md5;
   j["roles"] = host.role_names();
   j["skills"] = host.skill_names();
+  nlohmann::json cands = nlohmann::json::array();  // 후보 꾸러미 표 — 번호 = 고르기 낱말 · 상태 칸 picks 의 role 번호
+  for (const auto& c : host.candidates()) cands.push_back({{"role", c.role}, {"ids", c.ids}});
+  j["candidates"] = std::move(cands);
   nlohmann::json notices = nlohmann::json::object();
   for (int c = 0; c < arcade::kNoticeCount; ++c) notices[std::to_string(c)] = arcade::notice_text(c);
   j["notices"] = notices;
@@ -126,6 +129,14 @@ bool ArcadeLink::open(const OpenArgs& a, std::string& err, std::string& summary)
                 a.bundle_dir.c_str(), host_.session_count(), role_list.c_str(), a.slot_name.c_str(), host_.session_count(),
                 intent_path_.c_str(), sw.on() ? sw.path() : "(off — G1_ARCADE_STATUS_SHM=0)");
   summary = std::string(buf) + " · " + bundle_manifest_info(a.bundle_dir);  // 묶음 출처(정보만 — 거부 조건 아님, 검토 M4)
+  {  // 후보 꾸러미 표(화면에서 갈아끼우는 것 — 번호 순서가 고르기 낱말 · 상태 칸 picks 의 번호다)
+    std::string cs;
+    for (const auto& c : host_.candidates()) {
+      cs += (cs.empty() ? "" : " | ") + c.role + ":";
+      for (size_t i = 0; i < c.ids.size(); ++i) cs += (i ? "," : "") + c.ids[i];
+    }
+    summary += " · 후보 [" + (cs.empty() ? std::string("없음") : cs) + "]";
+  }
   summary += " · " + write_names_file(host_, a.slot_name, a.bundle_dir);     // 이름표 파일(기동 때 한 번 · 실패해도 기동은 계속)
   return true;
 }
@@ -156,6 +167,7 @@ bool ArcadeLink::enter(const ArcadeSense& m, const float* default_q) {
   fault_.enter();           // 주입 훅의 남은 실패 창을 새 체류로 넘기지 않는다
   dropped_event_bits_ = dropped_event_count_ = 0;   // 버린 이벤트 — 이 체류 누적 · 로그 창
   win_drop_bits_ = win_drop_count_ = 0;
+  pick_count_ = pick_refused_ = 0;
   bool finite = true;
   for (int i = 0; i < 29; ++i) finite = finite && std::isfinite(m.q[i]);
   refused_.store(!finite, std::memory_order_relaxed);
@@ -197,6 +209,11 @@ ArcadeLink::Tick ArcadeLink::tick(const ArcadeSense& s) noexcept {
     ++dropped_event_count_;
     win_drop_bits_ |= t.in.dropped_events;
     ++win_drop_count_;
+  }
+  if (t.in.pick) {  // 후보 꾸러미 고르기 — 이번 틱의 core 가 돌기 전에(그 role 이 도는 중이면 core 가 거절한다)
+    t.pick_rc = host_.pick(intent_pick_role(t.in.pick), intent_pick_index(t.in.pick));
+    ++pick_count_;
+    if (t.pick_rc != 0) ++pick_refused_;
   }
   for (uint32_t b : kBits)
     if ((t.in.events & b) && intent_.events.size() < intent_.events.capacity())
@@ -308,6 +325,15 @@ static void arcade_log_emit(const ArcadeLogItem& it, uint32_t posts_dropped_new)
     spdlog::warn("[arcade] 추론 실패 · 비유한 q_des {} 틱 (지난 창) — 그 틱은 q_des 를 바꾸지 않았다", it.bad_ticks);
   if (it.dropped_event_count > 0)
     spdlog::warn("[arcade] 실기에서 안 먹는 이벤트 0x{:x} 버림 ({} 회, 지난 창)", it.dropped_event_bits, it.dropped_event_count);
+  {  // 후보 꾸러미 고르기 — 받은 수가 바뀐 창에 한 줄(어느 후보로 돌았는지의 기록). 로그 스레드만 쓰는 값
+    static uint32_t last_picks_seen = 0;
+    if (it.pick_count < last_picks_seen) last_picks_seen = 0;  // 새 체류
+    if (it.pick_count != last_picks_seen) {
+      spdlog::info("[arcade] 후보 꾸러미 고르기 — picks 0x{:x} (후보 role k 의 번호 = 4 비트씩 · 이 체류 받음 {} · 거절 {})", it.picks,
+                   it.pick_count, it.pick_refused);
+      last_picks_seen = it.pick_count;
+    }
+  }
   if (posts_dropped_new > 0)
     spdlog::warn("[arcade] 로그 창 {} 개를 못 실었다(로그 스레드가 1 s 넘게 못 돎) — 그 창들의 [diag] 줄은 없고, 틱 · 이벤트 계수는 "
                  "이 줄에 합쳤다",

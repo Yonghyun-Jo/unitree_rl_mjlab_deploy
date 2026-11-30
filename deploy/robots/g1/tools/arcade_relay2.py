@@ -263,7 +263,19 @@ class Relay:
             return
         c.last_intent_t = recv_t
         bits, age = 0, 0
-        if it["ev"] is not None:
+        if it["ev"] is not None and it["ev"].startswith("pick:"):
+            # 후보 꾸러미 고르기 «pick:<role>:<번호>» → 고르기 낱말(arcade_intent_shm.pick_word) — 이벤트와 같은 칸 · 같은 ev_seq 규칙
+            if it["ev_seq"] != self.last_ev_seq:
+                self.last_ev_seq = it["ev_seq"]
+                w = arcade_intent_shm.pick_word(self.names, it["ev"])
+                if w is None:
+                    self.dropped += 1
+                    self._rl.warn("drop", "고르기 %r — 이름표에 그 role · 번호가 없다, 버림(누적 %d)" % (it["ev"], self.dropped))
+                else:
+                    bits = w
+                    age = it["ev_age_ms"] + int(round((time.monotonic() - recv_t) * 1000.0))
+                    log.info("고르기 %s → 0x%08x", it["ev"], w)
+        elif it["ev"] is not None:
             if it["ev"] not in arcade_intent_shm.EVENT_BITS:
                 if it["ev_seq"] != self.last_drop_seq:      # 같은 ev_seq 재전송은 한 번만 센다
                     self.last_drop_seq = it["ev_seq"]
@@ -373,7 +385,8 @@ class Relay:
                 "qd_warn": st["qd_warn"], "qd_crit": st["qd_crit"], "intent_stale": st["intent_stale"],
                 "rearmed": st["rearmed"], "fsm_state": st["fsm_state"], "tick": st["tick"],
                 "tick_us": st["tick_us"], "z_fk": _r(st["z_fk"]), "tilt_deg": _r(st["tilt_deg"]),
-                "cmd": [_r(st["cmd_vx"]), _r(st["cmd_vy"]), _r(st["cmd_wz"])]}
+                "cmd": [_r(st["cmd_vx"]), _r(st["cmd_vy"]), _r(st["cmd_wz"])],
+                "picks": arcade_intent_shm.decode_picks(self.names, st.get("picks", 0))}
 
     def _broadcast(self, now, st, stale):
         lg = self.logger_t is not None and now - self.logger_t <= LOGGER_STALE_S and self.logger_data is not None

@@ -95,6 +95,7 @@ class ArcadeHost {
                             // 유지) · 비유한 q_des(기록하지 않음 — 1 kHz 는 직전 값) · 틱 안 예외(정상 경로엔 없다)
     int tick_us = 0;        // tick 전체(begin_tick · 추론 · end_tick · tick_info · q_des 기록) 경과 시간 [µs]
     arcade::TickInfo info{};  // end_tick 직후 tick_info()
+    std::uint32_t picks = 0;  // 후보 꾸러미에서 고른 번호 묶음(core Runtime::pick_word — 상태 칸 picks)
   };
 
   ArcadeHost();
@@ -120,6 +121,11 @@ class ArcadeHost {
   void enter(const arcade::ObservableState& measured);
   // 정책 틱(정책 스레드). 머리 설명의 순서. s.t · s.objects 는 쓰지 않는다. 할당 · 시스템 콜 · 락 없음(예열 뒤).
   TickOut tick(const arcade::ObservableState& s, const arcade::Intent& in) noexcept;
+  // 후보 꾸러미 고르기(정책 스레드, tick 직전 — core Runtime::pick_candidate 그대로: 할당 · 예외 없음). 반환 = PickResult 정수
+  // (0 됨 · 1 없는 role 번호 · 2 번호 밖 · 3 그 role 이 지금 도는 중), 열지 않았으면 -1.
+  int pick(int cand, int index) noexcept;
+  // 후보 표(기동 · 이름표용 — open 뒤 목록은 바뀌지 않는다). 열지 않았으면 빈 표.
+  const std::vector<arcade::RoleCandidates>& candidates() const noexcept;
   // 1 kHz 스레드. 마지막으로 기록한 q_des(enter 의 측정 자세 또는 마지막 틱 목표). 아직 없거나 읽기 실패면 false(out 그대로 —
   // 호출부는 직전 값 유지).
   bool read_q_des(std::array<float, 29>& out) const noexcept;
@@ -135,6 +141,7 @@ class ArcadeHost {
   // 처음 role(demo_set.default)의 꾸러미가 나온 배포 슬롯 이름(skill.json slot — 묶음 bt5 = v7 슬롯). State_Mimic(T8)이 g1_ctrl
   // 슬롯(G1_POLICY_SLOT)과 같은지 본다 — 안전층 설정(pos_clamp 한계 · qd 임계 · 폴백 모드)이 그 슬롯의 것이어야 한다. 없으면 "".
   const std::string& base_slot() const noexcept { return base_slot_; }
+  std::uint32_t picks() const noexcept { return picks_; }         // 지금 고른 번호 묶음(정책 스레드)
   int ticks() const noexcept { return tick_; }                    // enter 뒤 돈 틱 수(정책 스레드)
   int max_tick_us() const noexcept { return max_tick_us_; }       // enter 뒤 tick_us 최대(정책 스레드)
 
@@ -157,6 +164,7 @@ class ArcadeHost {
   std::array<float, 29> nan29_{};  // 추론 실패 때 end_tick 에 넘기는 NaN 29
   std::array<float, 29> qf_{};     // q_des float 작업 칸
   arcade::TickInfo info_{};
+  std::uint32_t picks_ = 0;
   QDesLatch q_des_;
 };
 

@@ -62,6 +62,7 @@ class ArcadeLink {
     IntentApply in{};            // 이 틱에 core 로 보낸 의도(끊김 · 재무장 포함)
     bool frame = false;          // 의도 칸 프레임을 읽었나
     int poll_us = 0;             // 의도 칸 읽기 + 판정 [µs]
+    int pick_rc = -2;            // 이 틱에 «고르기» 가 왔으면 core 결과(0 됨 · 1 role 번호 밖 · 2 번호 밖 · 3 도는 중), 없으면 -2
   };
 
   ArcadeLink();
@@ -87,6 +88,9 @@ class ArcadeLink {
   // 창 = 정책 루프가 로그 우편함에 실은 뒤 clear_window_dropped() 로 비운다(못 실었으면 다음 창으로 이어 쌓인다).
   uint32_t dropped_event_bits() const noexcept { return dropped_event_bits_; }
   uint32_t dropped_event_count() const noexcept { return dropped_event_count_; }
+  uint32_t picks() const noexcept { return host_.picks(); }          // 지금 고른 번호 묶음(정책 스레드)
+  uint32_t pick_count() const noexcept { return pick_count_; }       // 이 체류에서 받은 «고르기» 수
+  uint32_t pick_refused() const noexcept { return pick_refused_; }   // 그중 core 가 거절한 수
   uint32_t window_dropped_bits() const noexcept { return win_drop_bits_; }
   uint32_t window_dropped_count() const noexcept { return win_drop_count_; }
   void clear_window_dropped() noexcept { win_drop_bits_ = win_drop_count_ = 0; }
@@ -111,6 +115,7 @@ class ArcadeLink {
   uint32_t status_tick_ = 0;
   uint32_t dropped_event_bits_ = 0, dropped_event_count_ = 0;   // 이 체류 누적
   uint32_t win_drop_bits_ = 0, win_drop_count_ = 0;             // 로그 창(우편함에 실은 뒤 비움)
+  uint32_t pick_count_ = 0, pick_refused_ = 0;                  // 후보 꾸러미 고르기 — 이 체류 누적(받은 수 · 거절 수)
   arcade_wd::TickHealth health_;                                // 정책 틱 감시(원자 — FSM 이 읽는다)
   arcade_wd::FaultInjector fault_;                              // G1_ARCADE_FAULT(꺼짐 = 분기 하나)
   std::atomic<bool> refused_{false};
@@ -142,6 +147,7 @@ inline ArcadeStatus arcade_status_frame(const ArcadeLink::Tick& t, uint32_t tick
   s.cmd_vx = i.cmd_vx;
   s.cmd_vy = i.cmd_vy;
   s.cmd_wz = i.cmd_wz;
+  s.picks = t.out.picks;
   return s;
 }
 
