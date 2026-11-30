@@ -395,11 +395,29 @@ class Relay:
             log.info("logger %s", "up(데이터 수신)" if lg else "down(0.5 s 넘게 프레임 없음)")
         quat, q = self.logger_data if lg else (None, None)
         boot = None if self.names is None else self.names.get("boot_id")
-        base = {"t": "state", "q": q, "quat": quat, "st": self._decode(st), "robot_stale": bool(stale),
+        dec = self._decode(st)
+        self._log_role(st, dec, stale)
+        base = {"t": "state", "q": q, "quat": quat, "st": dec, "robot_stale": bool(stale),
                 "names_boot": boot, "dropped": self.dropped}
         for c in list(self.clients):
             base["controller"] = c is self.controller
             self._push(c, msgpack.packb(base))
+
+    def _log_role(self, st, dec, stale):
+        """실험 기록: role · 도는 꾸러미 · 모드 · 자세 · 경로 단계 · 알림 · 고른 후보가 바뀐 틱마다 한 줄(중계 로그 = 로봇 g1_logs).
+        상태 CSV 에는 아케이드 role 이 없다 — «몇 초에 어느 정책» 은 이 줄이 유일한 기록이다(2026-11-30 실기)."""
+        if st is None or dec is None or stale:
+            return
+        picks = dec.get("picks") or {}
+        key = (dec["role"], dec["skill"], st["mode"], st["preset"], st["route_step"], dec["notice"],
+               tuple(sorted((r, v.get("id")) for r, v in picks.items())))
+        if key == getattr(self, "_role_key", None):
+            return
+        self._role_key = key
+        log.info("st tick=%d role=%s skill=%s mode=%d preset=%d step=%d notice=%r picks=%s z_fk=%.2f tilt=%.0f cmd=%s",
+                 st["tick"], dec["role"], dec["skill"], st["mode"], st["preset"], st["route_step"], dec["notice"],
+                 ",".join("%s:%s" % (r, v.get("id")) for r, v in sorted(picks.items())) or "-",
+                 st["z_fk"], st["tilt_deg"], dec["cmd"])
 
     def _push(self, c, data):
         if c.send_task is not None and not c.send_task.done():
