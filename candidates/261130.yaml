@@ -1,0 +1,21 @@
+# 실기 후보 — 2026-11-30 (stage_candidates.py 입력). 슬롯 이름 = <day>_<alias>_<label>
+# 컵 들고 기립(skill5 = mode5) 실기 갈래 후보: 바른 누움에서 출발해 학습한 run 의 80,500 (사용자 11-30 «80,500 을 실기 슬롯으로 정식 등록»).
+# ⚠ ACTIVE.yaml(261128: v1 77k · v2 컵 걷기 · v3 쭈그려 걷기 · v4 groundvar · v5 rep2 68k)을 지우지 않으려고 `--no-archive --no-commit` 로 슬롯만 만들고
+#   `policy_slot.py activate` 로 v1 ~ v5 는 그대로, v6 = 이 슬롯을 붙인다(261128 과 같은 방식). 이 파일을 다시 staging 하면 별칭이 v6 하나로 다시 써진다.
+# 🔴 컵 mode5 슬롯 → deploy.yaml 에 컵 판 버튼 표(mode5_presets: cup + requires mode5_presets_cup)를 넣은 뒤 패리티를 다시 잰다.
+day: 261130
+candidates:
+  - alias: v6
+    label: cup5_flatbank_rt_80k5
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    # ↑ 77k · 68k 슬롯과 같은 이유로 final_v6 워크트리로 export(cup_auto 의 export 도구는 «mode5 privc head + v6final base» 를 거부한다).
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: logs/rsl_rl/g1_student/2026-11-30_00-21-27_m5e_qdguard_flatbank10_rt_from74k5_10k/keep_80500.pt
+    modes: [5]
+    summary: "74.5k + 바른 누움에서만 출발 · 안전 장치 학습 — 아케이드 넘침 0 (80.5k)"
+    watch: ["바르게 눕힌 뒤(숫자 3 자세 skill 또는 사람) 직립 버튼 — 기립 막바지(버튼 뒤 2 s 무렵) 컵 흔들림", "기립 중 관절 속도 경고(qd_warn) · Passive 가 안 걸리나", "일어선 뒤 4 s 컵 · 몸통 기울기"]
+    note: "skill5 컵 기립 EFPPO head, 실기 갈래(물리 = real_torso). run 2026-11-30_00-21-27_m5e_qdguard_flatbank10_rt_from74k5_10k(com2, cup_auto ea05bf9)의 80,500. 출발 = 74,500(rep2 68k 를 real_torso 로 이어 학습한 com1 판) + ef_vh 사이드카. 바뀐 것: 학습 에피소드 100 % 를 «74.5k 가 스스로 누워 도착한 바른 누움 상태» 은행(cup_lie_rt74k5_v1, 7,027 행)에서 출발 · 배포 관절 속도 안전 장치를 종료 항으로(--mode5-qd-guard). 나머지(lr 1e-4 · δ 0.25 · 경계 80 % · 마찰 0.8 ~ 1.6)는 출발 run 과 같음. 배포 물리: 아케이드(자세 skill 눕기 → 컵 정책 교대 → 10 s 뒤 직립) μ 1.0 · 1.5 넘침 0/10 · 0/10(최고 ψ 44.6° · 46.1°, 넘침 경계 48.5°) · g1_ctrl μ 1.0 · 1.5 눕기 · 기립 도착, 안전 장치 걸림 없음, |qd| 최대 15.1 · 15.8 rad/s, 팔 ↔ 몸통 최소 0.9 cm. 학습 시뮬(논문 도구, real_torso, 시드 0): DR 0 무넘침 78.6 % · 학습 DR(밀기 뺌) 68.1 % — 출발 74.5k(98.1 · 92.9 %)보다 낮다(학습 시뮬과 아케이드가 점마다 엇갈림, 이웃 점 54 ~ 96 %). 약점: 아케이드에서 컵 정책 스스로 눕기(6 s)는 거의 안 됨 → 눕기는 자세 skill 또는 사람이 바르게 눕힌다 · 아케이드 10 시드라 0/10 의 95 % 상한 ≈ 26 %(30 시드 측정 중). 원장 = aiws mjlab_g1_motion/experiments/261129_cup_armguard_collision.md §15."
