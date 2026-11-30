@@ -6,6 +6,7 @@
 #include "StateDump.h"
 #include "ObsDump.h"
 #include "ImuCal.h"
+#include "CmdLine.h"
 #include "G1Articulation.h"
 #if G1_HAVE_ARCADE
 #include "ArcadeGate.h"
@@ -60,9 +61,16 @@ private:
     // 이 슬롯의 안전 폴백 모드(체류 시작 · qd_warn) = g1::slot_fallback_mode(slot_modes_). 표의 첫 행을 아는
     // 슬롯은 그 행(종전과 같다), 없는 한 skill 슬롯은 직립 버튼이 있는 첫 모드. 생성자가 정한다.
     int fallback_mode_ = 1;
+    // 이 슬롯의 mode5 버튼 표 = 컵 판인가(deploy.yaml `mode5_presets: cup`, 기능 mode5_presets_cup). 같은 이유로 생성자가
+    // 담고 enter() 가 g_m5 를 그 표로 다시 만든다. false = 기본 판(종전).
+    bool m5_cup_ = false;
+    bool m5_cupq_ = false;   // 슬롯 mode5_presets: cupq — 컵 네발 판(Mode5PresetsCupQ.h, 2026-11-29)
     // 이 슬롯의 deploy.yaml 이 클립 미리보기 항(motion_preview_on/_k1/motion_preview)을 선언했나.
     // 같은 이유로 생성자가 담고 enter() 가 건다. false(계약 v1)면 미리보기를 계산·요구하지 않는다.
     bool obs_has_preview_ = false;
+    // 이 슬롯의 명령 줄(deploy.yaml `cmd_line:` — 다듬기 한계 + 미리보기 지연, CmdLine.h). 같은 이유로 생성자가 담고
+    // enter() 가 건다. 블록이 없으면 꺼짐 = 종전 slew 경로.
+    g1::cmd_line::Config cmd_line_cfg_;
 
     std::thread policy_thread;
     bool policy_thread_running = false;

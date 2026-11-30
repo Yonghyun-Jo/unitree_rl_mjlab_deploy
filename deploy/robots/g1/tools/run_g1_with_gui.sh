@@ -15,6 +15,12 @@
 #      (deploy.yaml 의 requires: ↔ DeployFeatures.h). 재빌드 여부를 사람이 판단하지 않는다.
 #     ./run_g1_with_gui.sh --list          있는 슬롯 목록만 보고 끝
 #
+#   SuperMimic (State_SuperMimic — FixStand 에서 키 u):
+#     ./run_g1_with_gui.sh eth0 --smimic A --no-gui --dump     ← A/B/C 한 글자 = config/policy/supermimic/*_smimic_<글자>_*
+#     ./run_g1_with_gui.sh eth0 --smimic 261115_smimic_A_ph10_200k --no-gui
+#   G1_SMIMIC_SLOT 으로 넘긴다(config.yaml 의 SuperMimic.policy_dir 대신). trial 마커의 slot= 에는 이 슬롯 실명이 남는다.
+#   들어간 뒤 키: [ ] 클립 고르기 · g 재생 · h 기본 자세 · p Passive · f FixStand.  가중치는 smimic_slot.py push 로 보낸다.
+#
 #   gait 계측 (발-z 명령·eff·최소스윙 배율·정착 여부를 50 Hz 로 CSV):
 #     ./run_g1_with_gui.sh eth0 --policy v1b --dump
 #   🔴 이게 없으면 실기 로그에는 «어떤 걸음이 왜 그랬는지» 가 안 남는다 — 온보드 로거는
@@ -36,6 +42,7 @@ G1DIR="$(cd "$HERE/.." && pwd)"
 REPO="$(cd "$G1DIR/../../.." && pwd)"
 UV="${UV:-$HOME/.local/bin/uv}"
 SLOTDIR="$G1DIR/config/policy/mimic_masked"
+SMDIR="$G1DIR/config/policy/supermimic"
 ACTIVE="$G1DIR/config/policy/ACTIVE.yaml"
 
 # 별칭 -> 실제 슬롯 이름. ACTIVE.yaml 은 «키: 값» 한 줄짜리 평평한 형식이라 sed 로 읽는다
@@ -62,11 +69,13 @@ list_slots() {
   done
 }
 
-NET="lo"; POLICY=""; DUMP=0; NOGUI=0
+NET="lo"; POLICY=""; SMIMIC=""; DUMP=0; NOGUI=0
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --policy) POLICY="${2:-}"; shift 2 ;;
     --policy=*) POLICY="${1#*=}"; shift ;;
+    --smimic) SMIMIC="${2:-}"; shift 2 ;;
+    --smimic=*) SMIMIC="${1#*=}"; shift ;;
     --dump) DUMP=1; shift ;;
     --no-gui) NOGUI=1; shift ;;
     --list) list_slots; exit 0 ;;
@@ -94,6 +103,27 @@ if [[ -n "$POLICY" ]]; then
   fi
   export G1_POLICY_SLOT="$POLICY"
   echo "[run] policy slot = $POLICY   (config.yaml 대신 이것을 쓴다)"
+fi
+
+if [[ -n "$SMIMIC" ]]; then
+  # 한 글자(A/B/C)면 *_smimic_<글자>_* 로 푼다 — 정확히 하나여야 한다. 실제 슬롯 이름이 먼저 이긴다.
+  if [[ ! -d "$SMDIR/$SMIMIC" ]]; then
+    mapfile -t SM_MATCH < <(cd "$SMDIR" 2>/dev/null && ls -d *_smimic_"${SMIMIC}"_* 2>/dev/null)
+    if [[ "${#SM_MATCH[@]}" -eq 1 ]]; then
+      echo "[run] smimic $SMIMIC -> ${SM_MATCH[0]}"
+      SMIMIC="${SM_MATCH[0]}"
+    else
+      echo "[run] 🔴 SuperMimic 슬롯을 못 정했다: '$SMIMIC' (맞는 것 ${#SM_MATCH[@]}개). 있는 슬롯:"
+      ls -d "$SMDIR"/*/ 2>/dev/null | xargs -n1 basename | sed 's/^/         /'
+      exit 1
+    fi
+  fi
+  if [[ ! -e "$SMDIR/$SMIMIC/exported/policy.onnx" ]]; then
+    echo "[run] 🔴 SuperMimic 슬롯 '$SMIMIC' 에 가중치가 없다 — com1 에서:  deploy/scripts/smimic_slot.py push $SMIMIC"
+    exit 1
+  fi
+  export G1_SMIMIC_SLOT="$SMIMIC"
+  echo "[run] supermimic slot = $SMIMIC   (FixStand 에서 키 u)"
 fi
 
 if [[ ! -x "$G1DIR/build/g1_ctrl" ]]; then
@@ -161,7 +191,12 @@ LOGDIR="${G1_LOG_DIR:-$HOME/dyros_ws/piene_ws/g1_logs}"
 if mkdir -p "$LOGDIR" 2>/dev/null; then
   MARK="$LOGDIR/trial_$(date +%Y%m%d_%H%M%S).txt"
   {
-    echo "slot=${POLICY:-$(grep -oP 'mimic_masked/\K[^/]+' "$G1DIR/config/config.yaml" | head -1)}"
+    if [[ -n "$SMIMIC" ]]; then
+      echo "slot=$SMIMIC"
+      echo "kind=supermimic"
+    else
+      echo "slot=${POLICY:-$(grep -oP 'mimic_masked/\K[^/]+' "$G1DIR/config/config.yaml" | head -1)}"
+    fi
     echo "net=$NET"
     echo "started=$(date -Is)"
     echo "host=$(hostname)"

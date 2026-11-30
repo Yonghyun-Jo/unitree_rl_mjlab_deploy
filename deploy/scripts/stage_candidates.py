@@ -138,13 +138,49 @@ def run_dir_of(ckpt_rel):
 
 
 def training_commit(ckpt_rel):
-    p = os.path.join(run_dir_of(ckpt_rel), "training_meta.json")
+    rd = run_dir_of(ckpt_rel)
+    p = os.path.join(rd, "training_meta.json")
     if os.path.exists(p):
         try:
             return json.load(open(p, encoding="utf-8")).get("commit") or ""
         except Exception:
             pass
-    return ""
+        return ""
+    return remote_run_commit(rd)
+
+
+_REMOTE_WARNED = set()
+
+
+def remote_run_commit(run_dir):
+    """원격(공유 서버 sync)에서 학습해 com1 로 수확한 run — training_meta.json 이 없고 server_pull_meta.json
+    (수확 때 적은 branch)만 있다. check_slot_parity._infer_remote_meta 와 같은 추정: 그 branch 에서
+    «run 시작 시각(폴더 이름) 직전 커밋». 미커밋 변경은 모른다 — 추정임을 한 번 알린다. 못 정하면 ""."""
+    sp = os.path.join(run_dir, "server_pull_meta.json")
+    m = re.match(r"^(\d{4}-\d{2}-\d{2})_(\d{2})-(\d{2})-(\d{2})_", os.path.basename(run_dir.rstrip("/")))
+    if not os.path.exists(sp) or not m:
+        return ""
+    try:
+        spm = json.load(open(sp, encoding="utf-8"))
+    except Exception:
+        return ""
+    branch = (spm.get("branch") or "").strip()
+    if not branch:
+        return ""
+    r = subprocess.run(["git", "rev-list", "-1", "--before=%s %s:%s:%s" % m.groups(), branch],
+                       cwd=MJLAB, text=True, capture_output=True)
+    c = r.stdout.strip() if r.returncode == 0 else ""
+    if c and run_dir not in _REMOTE_WARNED:
+        _REMOTE_WARNED.add(run_dir)
+        log("   ⚠ 원격(%s) 학습 run — training_meta.json 없음. launch 직전 %s 커밋 %s 로 추정(미커밋 변경은 모름)"
+            % (spm.get("host") or "?", branch, c[:7]))
+    return c
+
+
+def training_commit_inferred(ckpt_rel):
+    """training_commit 이 training_meta.json 이 아니라 원격 추정에서 왔나 (META 에 남긴다)."""
+    return not os.path.exists(os.path.join(run_dir_of(ckpt_rel), "training_meta.json")) \
+        and bool(remote_run_commit(run_dir_of(ckpt_rel)))
 
 
 def foot_gen_at(commit):
@@ -158,13 +194,13 @@ def foot_gen_at(commit):
     m = re.search(r"FOOT_GEN\s*=\s*dict\((.*?)\)\n", r.stdout, re.S)
     if not m:
         return {}
-    body = m.group(1)
+    return _foot_gen_body(m.group(1))
+
+
+def _foot_gen_body(body):
+    """`dict(...)` 본문에서 gait 패리티 키만. 스칼라(cadence_scale=1.15) · 모드별 dict({9: 1.0}) 둘 다."""
     out = {}
-    for key in ("cadence_scale", "settle_eff", "settle_phase", "turn_k", "stance_z"):
-        mm = re.search(r"\b%s\s*=\s*([0-9.]+)" % key, body)
-        if mm:
-            out[key] = float(mm.group(1))
-    for key in ("settle_steps", "min_swing"):
+    for key in ("cadence_scale", "settle_eff", "settle_phase", "turn_k", "stance_z", "settle_steps", "min_swing"):
         mm = re.search(r"\b%s\s*=\s*\{([^}]*)\}" % key, body)
         if mm:
             d = {}
@@ -173,7 +209,50 @@ def foot_gen_at(commit):
                     k, v = kv.split(":", 1)
                     d[int(k)] = float(v)
             out[key] = d
+        elif key not in ("settle_steps", "min_swing"):
+            mm = re.search(r"\b%s\s*=\s*([0-9.]+)" % key, body)
+            if mm:
+                out[key] = float(mm.group(1))
     return out
+
+
+def foot_gen_mode_at(commit, mode):
+    """그 commit 에서 mode 의 head 가 학습한 FOOT_GEN (gait 패리티 키만, 값은 그 모드 것 하나로 풀어서).
+
+    mode1 = stage4_mode1_env_cfg.FOOT_GEN. 다른 모드 = stage4_mode<m>_env_cfg 의 `FOOT_GEN_M<m> = dict(FOOT_GEN, …)`
+    (mode1 FOOT_GEN 위에 덮어쓴 판, 예: 쭈그려 걷기 FOOT_GEN_M9) — 못 읽으면 {}. 판정은 check_slot_parity
+    gait.mode<m> 이 그 commit 의 cfg 를 import 해 다시 대조한다(판독기 두 벌)."""
+    base = foot_gen_at(commit)
+    if mode == 1 or not base:
+        over = {}
+    else:
+        r = subprocess.run(["git", "show", "%s:%s" % (commit, CFG_REL.replace("mode1", "mode%d" % mode))], cwd=MJLAB,
+                           text=True, capture_output=True)
+        mm = re.search(r"FOOT_GEN_M%d\s*=\s*dict\(FOOT_GEN,(.*?)\)\n" % mode, r.stdout, re.S) if r.returncode == 0 else None
+        if not mm:
+            return {}
+        over = _foot_gen_body(mm.group(1))
+    merged = dict(base, **over)
+    return {k: (v.get(mode, 0.0 if k in ("settle_steps", "min_swing") else None) if isinstance(v, dict) else v)
+            for k, v in merged.items()}
+
+
+def slot_fallback_mode(modes):
+    """C++ ModeRuntime.h slot_fallback_mode 의 파이썬 판 — 판정 근거 = ModeTable.h 행(check_slot_parity.cpp_facts).
+    첫 행이 목록에 있으면 그 행, 없으면 첫 모드가 스스로 서는 명령(자세 버튼 mode5_cmd_live · 명령만으로 서서 걷기 =
+    참조 없음 ∧ UprightOnly ∧ base_vel_live)을 가질 때 그 모드, 아니면 0 (= g1_ctrl 기동 거부)."""
+    import check_slot_parity as csp
+    rows = csp.cpp_facts().get("mode_rows") or {}
+    if not rows:
+        raise RuntimeError("ModeTable.h 행을 못 읽었다")
+    first = min(rows)
+    if first in modes:
+        return first
+    if modes and modes[0] in rows:
+        r = rows[modes[0]]
+        if r["mode5_cmd_live"] or (r["ref_source"] == "None" and r["safety"] == "UprightOnly" and r["base_vel_live"]):
+            return modes[0]
+    return 0
 
 
 # ── ① export ─────────────────────────────────────────────────────────────
@@ -388,7 +467,36 @@ def gen_obs_block_lines(onnx_abs):
     return r.stdout.rstrip("\n").split("\n")
 
 
-def render_multihead_yaml(tmpl_text, cand, slot, cfg, fg_train, obs_lines, clip_names, contract):
+def cmd_line_block(onnx_meta):
+    """ONNX 메타(cmd_preview_steps · cmd_filter_lin · cmd_filter_wz) → deploy.yaml 의 `cmd_line:` 블록 줄들.
+    값의 원장은 ONNX 메타(학습 repo export 가 cmd_governor.DEPLOY_* 와 head 의 train_args 에서 싣는다) — 여기서 정하지 않는다."""
+    def pair(key, need):
+        v = str(onnx_meta.get(key) or "").strip()
+        if v in ("", "none"):
+            if need:
+                raise RuntimeError("ONNX 메타에 %s 가 없다 — 명령 미리보기 head 는 export_multihead_onnx 가 이 값을 싣는다" % key)
+            return None
+        a, j = (float(x) for x in v.split(","))
+        return a, j
+    try:
+        steps = int(str(onnx_meta.get("cmd_preview_steps") or "").strip())
+    except ValueError:
+        raise RuntimeError("ONNX 메타에 cmd_preview_steps 가 없다 — 계약에 cmd_preview 항이 있는데 지연 칸 수를 모른다") from None
+    lin, wz = pair("cmd_filter_lin", True), pair("cmd_filter_wz", False)
+    out = ["# ── 명령 줄 (기능 cmd_line — CmdLine.h): 조작자 목표 → 다듬기 → raw(관측 cmd_preview) → preview_steps 틱 지연 → 컨트롤러 ──",
+           "#    값의 원장 = ONNX 메타(cmd_preview_steps · cmd_filter_*). 손으로 고치지 말 것 — 패리티 cmd.preview · cmd.filter 가 대조한다.",
+           "#    학습 env 의 필터는 선속도 %s · wz %s — 배포 값과 일부러 다르다(급한 명령으로 학습, 부드러운 명령으로 배포)."
+           % (onnx_meta.get("cmd_filter_train_lin", "?"), onnx_meta.get("cmd_filter_train_wz", "?")),
+           "#    이 블록이 있으면 slew 1.5(CmdSlew.h) 대신 이 줄이 명령을 다듬는다. 조작 반응이 preview_steps 틱 늦다.",
+           "cmd_line:",
+           "  preview_steps: %d" % steps,
+           "  filter_lin: [%g, %g]      # vx · vy 가속 m/s² · 저크 m/s³" % lin]
+    if wz:
+        out.append("  filter_wz: [%g, %g]     # 회전 rad/s² · rad/s³" % wz)
+    return out
+
+
+def render_multihead_yaml(tmpl_text, cand, slot, cfg, fg_train, obs_lines, clip_names, contract, onnx_meta=None):
     """새 형식 슬롯의 deploy.yaml. 템플릿(계약 v2 슬롯)의 작동 상수(관절·PD·action·safety)는 그대로 두고
     «이 슬롯이 무엇인가» 를 말하는 칸은 전부 새로 쓴다: 머리 주석 · requires · modes · observations · gait 주석 ·
     mode1 줄(min_swing — 옛 render_deploy_yaml 그대로) · clips."""
@@ -429,11 +537,24 @@ def render_multihead_yaml(tmpl_text, cand, slot, cfg, fg_train, obs_lines, clip_
     if clip_names and "clip_list" not in have:
         add.append("  - clip_list         # 🔴 clips: 목록. 옛 바이너리는 조용히 무시하고 config.yaml 의 클립만 보인다\n")
     if 1 not in modes and "slot_fallback" not in have:
-        add.append("  - slot_fallback     # 🔴 mode1 없는 한 skill 슬롯 — 안전 폴백 = 첫 모드의 직립 버튼. 옛 바이너리는 기동 거부\n")
+        add.append("  - slot_fallback     # 🔴 mode1 없는 한 skill 슬롯 — 안전 폴백 = 첫 모드(직립 버튼 · 명령만으로 서서 걷기). 옛 바이너리는 기동 거부\n")
+    if "cmd_preview" in names and "cmd_line" not in have:
+        add.append("  - cmd_line          # 🔴 명령 줄(다듬기 + 미리보기 지연) + 관측 항 cmd_preview(3). 옛 바이너리는 cmd_line: 을 조용히 무시\n")
     if 6 in modes and "mode6_crawl" not in have:
         add.append("  - mode6_crawl       # 🔴 기는 모드: 사지 LUT · 그 모드의 명령 봉투 · 네발에서만 진입. 옛 바이너리는 사지 칸 0\n")
     text = text[:m.end()] + "".join(add) + text[m.end():]
-    text, n = re.subn(r"^modes: \[[^\]]*\]", "modes: [%s]" % ", ".join(str(x) for x in modes), text, count=1, flags=re.M)
+    # modes: 줄과 바로 위 설명 주석(템플릿 슬롯의 모드 설명)을 이 슬롯 기준으로
+    import check_slot_parity as csp
+    rows_ = csp.cpp_facts().get("mode_rows") or {}
+    fb = slot_fallback_mode(modes)
+    fr = rows_.get(fb) or {}
+    kind = ("표의 첫 행 — qd 안전 래치를 풀 모드" if fb == min(rows_ or {1: 0}) else
+            "직립 버튼(자세 모드)" if fr.get("mode5_cmd_live") else "명령만으로 서서 걷는 모드")
+    desc = ["# 이 슬롯(ONNX)이 아는 모드 = %s (%s). 안전 폴백 = mode%d «%s» (%s)."
+            % (modes, " · ".join("%d %s" % (m, (rows_.get(m) or {}).get("name", "?")) for m in modes), fb, fr.get("name", "?"), kind),
+            "# ONNX 안의 다른 모드 칸(head 없음 = 학습 안 한 base)은 이 슬롯이 내놓지 않는다 — 그 키는 «이 슬롯이 모르는 모드» 로 거부."]
+    text, n = re.subn(r"^(?:#[^\n]*\n)*modes: \[[^\]]*\]", lambda _m: "\n".join(desc) + "\nmodes: [%s]" % ", ".join(str(x) for x in modes),
+                      text, count=1, flags=re.M)
     if n != 1:
         raise RuntimeError("템플릿 deploy.yaml 에 `modes: [...]` 줄이 없다")
     # observations: 블록 통째 교체 (다음 최상위 줄 전까지)
@@ -453,9 +574,49 @@ def render_multihead_yaml(tmpl_text, cand, slot, cfg, fg_train, obs_lines, clip_
           ("#   mode1 = %s @launch %s -> stage4_mode1_env_cfg.FOOT_GEN: %s" % (
               os.path.basename(os.path.dirname(heads[1])), (training_commit(heads[1]) or "?")[:7],
               ", ".join("%s %s" % (k, v) for k, v in fg_train.items()) or "(launch 커밋을 못 읽음)")
-           if 1 in heads else "#   mode1 = 없음 (한 skill 슬롯 — 아래 gait 블록은 템플릿 그대로, 이 슬롯은 읽지 않는다)"),
+           if 1 in heads else "#   mode1 = 없음 (한 skill 슬롯 — 아래 mode1 줄은 템플릿 그대로, 이 슬롯은 읽지 않는다. 발 생성기 모드 9 는 자기 줄)"),
           "#   mode4 = 참조(클립) 발-z, mode5·6 = 0 — 생성기를 안 쓴다 → 줄 없음(= C++ 기본값)."]
-    text = text[:g0] + "\n".join(gc) + text[g1:]
+    # 발 생성기를 쓰는 모드 중 mode1 이 아닌 것(표 foot_z == Gen — 쭈그려 걷기 9)은 그 head 가 학습한 FOOT_GEN 으로
+    # `  mode<m>: {...}` 줄을 쓴다. 안 쓰면 C++ load_gait_cfg 가 그 키를 조용히 건너뛰어 기본값(quintic·V1)으로 돈다
+    # (rules/ADDING_A_MODE.md 3절). source·table·turn_asym 은 템플릿 mode1 줄(같은 LUT 코드), cadence·settle_steps·
+    # min_swing 은 그 모드 값 — 패리티 gait.mode<m> 이 그 head commit 의 cfg 를 import 해 전부 다시 대조한다.
+    import check_slot_parity as csp
+    rows = csp.cpp_facts().get("mode_rows") or {}
+    for m in modes:
+        if m == 1 or m not in heads or (rows.get(m) or {}).get("foot_z") != "Gen":
+            continue
+        commit = training_commit(heads[m]) or training_commit_inferred(heads[m])
+        fg = foot_gen_mode_at(commit, m) if commit else {}
+        if not fg or fg.get("cadence_scale") is None:
+            raise RuntimeError("mode%d head 의 FOOT_GEN 을 launch commit %s 에서 못 읽었다 — gait: mode%d 를 쓸 수 없다"
+                               % (m, commit or "?", m))
+        m1 = _MODE1_LINE.search(text)
+        if not m1:
+            raise RuntimeError("템플릿 deploy.yaml 에 `  mode1: {...}` 줄이 없다 — mode%d 줄의 source·table·turn_asym 을 못 정한다" % m)
+        kv = dict(x.strip().split(":", 1) for x in m1.group(1).split(",") if ":" in x)
+        kv = {k.strip(): v.strip() for k, v in kv.items() if k.strip() in ("source", "table", "turn_asym")}
+        ms_c = cand.get("min_swing")
+        if ms_c is not None and abs(float(ms_c) - float(fg["min_swing"])) > 1e-9:
+            raise RuntimeError("후보 min_swing %s ≠ mode%d head 학습 min_swing %g — 의도한 A/B 면 후보 파일에서 빼고 따로 다룬다"
+                               % (ms_c, m, fg["min_swing"]))
+        kv.update(cadence="%g" % fg["cadence_scale"], settle_steps="%d" % int(fg["settle_steps"]))
+        if fg["min_swing"] > 0:
+            kv["min_swing"] = "%g" % fg["min_swing"]
+        line = "  mode%d: {%s}\n" % (m, ", ".join("%s: %s" % kv_ for kv_ in kv.items()))
+        note = ("  # mode%d = %s/%s @launch %s -> stage4_mode%d_env_cfg.FOOT_GEN_M%d: cadence %g · settle_steps %d · min_swing %g\n"
+                % (m, os.path.basename(os.path.dirname(heads[m])), os.path.basename(heads[m]), commit[:7], m, m,
+                   fg["cadence_scale"], int(fg["settle_steps"]), fg["min_swing"]))
+        old = re.compile(r"^(?:  # mode%d = [^\n]*\n)?  mode%d: \{[^}]*\}[^\n]*\n" % (m, m), re.M)
+        if old.search(text):
+            text = old.sub(lambda _m: note + line, text, count=1)
+        else:                                         # mode1 줄 바로 뒤에 (gait: 블록 안)
+            text = text[:m1.end()] + note + line + text[m1.end():]
+        parity += " · mode%d gait = 학습 FOOT_GEN_M%d (cadence %g · settle %d · min_swing %g)" % (
+            m, m, fg["cadence_scale"], int(fg["settle_steps"]), fg["min_swing"])
+    if "cmd_preview" in names:
+        if re.search(r"^cmd_line:", text, re.M):
+            raise RuntimeError("템플릿 deploy.yaml 에 이미 cmd_line: 블록이 있다 — 명령 줄이 없는 슬롯을 템플릿으로 쓸 것")
+        text = text.rstrip("\n") + "\n\n" + "\n".join(cmd_line_block(onnx_meta or {})) + "\n"
     if clip_names:
         text = text.rstrip("\n") + "\n\n" + "\n".join(
             ["# ── 클립 재생 모드(mode4)가 고를 클립 (기능 clip_list) — 학습 manifest 의 mode4 클립 %d 개, manifest 순서." % len(clip_names),
@@ -636,6 +797,7 @@ def write_meta(slot_root, slot, cand, cfg, day, export_cmd, verify, onnx_meta, f
         "mode1_ckpt": ck,
         "mode1_run": run,
         "mode1_launch_commit": commit,
+        "mode1_launch_commit_inferred": (not no_m1) and training_commit_inferred(ck),
         "mode2_ckpt": cfg["mode2_ckpt"],
         "mode3_ckpt": cfg["mode3_ckpt"],
         "manifest": cfg["manifest"],
@@ -739,7 +901,7 @@ def stage_multihead(c, cfg, slot, root, day, dry, npz_dir, first_slot, rerender=
                 text, parity_note = render_multihead_yaml(tmpl_text, c, slot, cc,
                                                           foot_gen_at(training_commit(heads[1])) if 1 in heads else {},
                                                           gen_obs_block_lines(slot_onnx), clip_names,
-                                                          meta_onnx.get("obs_contract", ""))
+                                                          meta_onnx.get("obs_contract", ""), onnx_meta=meta_onnx)
                 open(os.path.join(root, "params", "deploy.yaml"), "w", encoding="utf-8").write(text)
                 mp = os.path.join(root, "ONNX_META.json")
                 meta = json.load(open(mp, encoding="utf-8"))
@@ -770,7 +932,7 @@ def stage_multihead(c, cfg, slot, root, day, dry, npz_dir, first_slot, rerender=
         meta_onnx = onnx_metadata(slot_onnx)
         tmpl_text = open(os.path.join(SLOTDIR, cc["template_slot"], "params", "deploy.yaml"), encoding="utf-8").read()
         text, parity_note = render_multihead_yaml(tmpl_text, c, slot, cc, fg_train, gen_obs_block_lines(slot_onnx),
-                                                  clip_names, meta_onnx.get("obs_contract", ""))
+                                                  clip_names, meta_onnx.get("obs_contract", ""), onnx_meta=meta_onnx)
         open(os.path.join(root, "params", "deploy.yaml"), "w", encoding="utf-8").write(text)
         log("   params/deploy.yaml  (템플릿 %s · modes %s · clips %d · min_swing %s)  %s"
             % (cc["template_slot"], modes, len(clip_names), c.get("min_swing", 0), parity_note))
@@ -812,10 +974,11 @@ def main():
             if not cc.get(k):
                 die("새 형식 후보 %s 에 %s 가 없다" % (c.get("alias"), k))
         _modes = [int(m) for m in (c.get("modes") or sorted(cand_heads(c)))]
-        if 1 not in cand_heads(c) and (1 in _modes or 5 not in _modes[:1]):
-            # mode1 head 없는 한 skill 슬롯은 첫 모드가 직립 버튼 모드(5)일 때만 — C++ slot_fallback_mode 와 같은 규칙
-            die("새 형식 후보 %s 에 heads 1(mode1) 이 없다 — 한 skill 슬롯이면 modes 를 [5, …] 로 (첫 모드 = 직립 버튼 폴백)"
-                % c.get("alias"))
+        if 1 not in cand_heads(c) and (1 in _modes or slot_fallback_mode(_modes) == 0):
+            # mode1 head 없는 한 skill 슬롯은 첫 모드가 스스로 서는 모드(직립 버튼 5 · 서서 걷기 9)일 때만 —
+            # C++ slot_fallback_mode 와 같은 규칙(이 파일의 slot_fallback_mode, tests/test_slot_fallback_mirror.py)
+            die("새 형식 후보 %s 에 heads 1(mode1) 이 없다 — 한 skill 슬롯이면 첫 모드가 스스로 서는 모드여야 한다 "
+                "(직립 버튼 5 · 명령만으로 서서 걷기 9). 지금 modes %s" % (c.get("alias"), _modes))
         with mjlab_ws(c.get("mjlab")):
             for p_ in [cc["base"], cc["manifest"]] + list(cand_heads(c).values()):
                 if not os.path.exists(os.path.join(MJLAB, p_)):

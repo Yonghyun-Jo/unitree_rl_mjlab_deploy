@@ -29,7 +29,7 @@ struct Transition {
   const char* target;   // 가는 상태
 };
 
-// 오늘 config.yaml 의 위험 전이 6 개(T8 의 config_arcade.yaml 이 뺀 것과 같다). 하나라도 없으면 거부.
+// 오늘 config.yaml 의 위험 전이 7 개(T8 의 config_arcade.yaml 이 뺀 6 개 + 2026-11-30 SuperMimic 키 u). 하나라도 없으면 거부.
 inline constexpr Transition kArcadeRemoved[] = {
     {"FixStand", "transitions", "Velocity"},                // RT + A
     {"FixStand", "keyboard_transitions", "Velocity"},       // v
@@ -37,10 +37,13 @@ inline constexpr Transition kArcadeRemoved[] = {
     {"Mimic_Dance1_subject2", "transitions", "Velocity"},   // RT + A
     {"Mimic_Masked", "transitions", "Velocity"},            // RT + A
     {"Mimic_Masked", "keyboard_transitions", "Velocity"},   // v
+    {"FixStand", "keyboard_transitions", "SuperMimic"},     // u — mode1to6_unified 병합(2026-11-30)으로 들어온 범용 추종 상태
 };
 inline constexpr std::size_t kArcadeRemovedN = sizeof(kArcadeRemoved) / sizeof(kArcadeRemoved[0]);
 
-inline bool is_gone_target(const std::string& t) { return t == "Velocity" || t == "Mimic_Dance1_subject2"; }
+inline bool is_gone_target(const std::string& t) {
+  return t == "Velocity" || t == "Mimic_Dance1_subject2" || t == "SuperMimic";  // 아케이드 경로에서 닿으면 안 되는 상태
+}
 
 // Passive 에서 리모컨 · 키보드 전이로 닿는 상태(시작 = Passive). fsm = FSM 노드(const — 읽기만).
 inline std::set<std::string> reachable_from_passive(const YAML::Node& fsm) {

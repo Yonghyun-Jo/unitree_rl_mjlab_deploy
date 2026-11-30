@@ -155,6 +155,12 @@ int main() {
         CHK(slot_fallback_mode({4, 5}) == 0);                            // 첫 모드(클립 재생)는 스스로 못 선다
         CHK(slot_fallback_mode({6, 5}) == 0);                            // 기기도 못 선다 — 첫 모드만 본다
         CHK(slot_fallback_mode({}) == 0);
+        // 명령만으로 서서 걷는 모드(참조 없음 · 직립 판정 · 속도 명령)가 첫 모드면 그 모드 — 쭈그려 걷기 독립 슬롯(2026-11-14)
+        CHK(slot_fallback_mode({9}) == 9);
+        CHK(slot_fallback_mode({9, 1}) == first);                        // 첫 행이 있으면 여전히 첫 행
+        CHK(slot_fallback_mode({2}) == 0);                               // VR 상체 참조 모드는 혼자 못 선다
+        CHK(slot_fallback_mode({7}) == 0 && slot_fallback_mode({8}) == 0);   // 자리 표시(속도 명령 없음)
+        CHK(qd_warn_may_release(mode_table::row(9), 9, false));         // 걷기 폴백 = 종전 규칙(폴백 요청)
         // 래치 풀기: 첫 행 폴백 = «조작자가 폴백 요청» (종전과 같다, 직립 유지 여부 무관)
         const mode_table::Row& r1 = mode_table::row(first);
         CHK(qd_warn_may_release(r1, first, false) && qd_warn_may_release(r1, first, true));

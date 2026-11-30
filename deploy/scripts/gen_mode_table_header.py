@@ -2,14 +2,14 @@
 """ModeTable.h 를 «학습 사실 + 배포 사실» 에서 기계 생성한다.
 
   학습 사실  mjlab_g1_motion/mode_spec.py  MODES · MASK_DIM          (bits · 추종 · 명령 채널)
-  배포 사실  deploy/robots/g1/config/modes.yaml                       (참조 출처 · 발 높이 원천 · 블렌드 · 안전 · 이탈 · 키)
+  배포 사실  deploy/robots/g1/config/modes.yaml                       (참조 출처 · 발 높이 원천 · 블렌드 · 안전 · 이탈 · 키 · 명령 봉투)
 
 두 표의 모드 집합이 다르거나 서로 모순이면 **실패한다** — 한쪽만 고친 채로 빌드되지 않게.
 
 사용:
   python3 deploy/scripts/gen_mode_table_header.py --check    # 헤더가 원장과 일치하는지만 (CI·테스트용)
   python3 deploy/scripts/gen_mode_table_header.py --write    # 헤더를 다시 쓴다
-  --mjlab <경로>  mode_spec.py 가 있는 mjlab 워크트리 (기본 ~/mjlab1.4/mjlab_g1_mode45)
+  --mjlab <경로>  mode_spec.py 가 있는 mjlab 워크트리 (기본 = DEFAULT_MJLAB, 표의 모든 행을 가진 워크트리)
 """
 from __future__ import annotations
 
@@ -31,6 +31,10 @@ PROVENANCE_TAG = "mode_spec.py @ "      # 헤더의 출처 줄 — --check 는 �
 PREVIEW_SRC_REL = "src/mjlab_g1_motion/tasks/g1_mimic_env.py"   # TAR_MOTION_STEPS_PRIV 의 원장
 PYGEN = REPO / "deploy/robots/g1/tools/mode_table_gen.py"        # GUI 가 읽는 같은 표 (파이썬)
 N_DOF = 29                                                       # G1 관절 수 (deploy joint_ids_map 길이)
+# 표의 학습 사실을 읽을 기본 워크트리. 🔴 배포 표의 행 = 이 워크트리 mode_spec.MODES 의 행 전부다(1..N 연속).
+#   2026-11-14: mode9(쭈그려 걷기)를 가진 crouch_skill 로 옮겼다(그 전 mode45 = 1..6). 7·8 은 거기서 reserved.
+#   다른 브랜치의 7(점프)·8(상자)을 들일 때는 그 행을 가진 mode_spec 이 필요하다 — 브랜치 병합 몫.
+DEFAULT_MJLAB = pathlib.Path.home() / "mjlab1.4/mjlab_g1_crouch"
 
 ENUMS = {
     "ref_source": ("RefSource", {"none": "None", "vr": "Vr", "clip": "Clip"}),
@@ -103,6 +107,9 @@ def build(mjlab: pathlib.Path) -> tuple[str, str]:
             sys.exit(f"mode{m}: motion_preview 는 클립에서만 나온다 (ref_source={d['ref_source']})")
         if len(str(d["key"])) != 1:
             sys.exit(f"mode{m}: key 는 한 글자")
+        box = d.get("vel_box")
+        if not (isinstance(box, list) and len(box) == 4 and all(isinstance(v, (int, float)) and v >= 0 for v in box)):
+            sys.exit(f"mode{m}: vel_box 는 [vx 후진, vx 전진, |vy|, |wz|] 음이 아닌 수 넷 (지금 {box!r})")
         bits = list(t.bits) + [0.0] * (ms.MASK_DIM - len(t.bits))
         flags = ", ".join("true" if getattr(t, f) else "false" for f in TRAIN_FLAGS)
         enums = ", ".join(f"{ENUMS[k][0]}::{ENUMS[k][1][d[k]]}" for k in ("ref_source", "foot_z"))
@@ -110,7 +117,8 @@ def build(mjlab: pathlib.Path) -> tuple[str, str]:
             f'  {{{m}, "{t.name}", \'{d["key"]}\', {{{{{", ".join(f"{float(b):.1f}f" for b in bits)}}}}}, '
             f'{flags}, {enums}, {"true" if d["arm_blend_enter"] else "false"}, '
             f'{"true" if d["crossfade_enter"] else "false"}, Safety::{ENUMS["safety"][1][d["safety"]]}, '
-            f'Exit::{ENUMS["exit"][1][d["exit"]]}, "{d["gait"]}"}},')
+            f'Exit::{ENUMS["exit"][1][d["exit"]]}, '
+            f'{", ".join(f"{float(v)!r}f" for v in box)}, "{d["gait"]}"}},')
     enum_src = "\n".join(f"enum class {name} : unsigned char {{ {', '.join(vals.values())} }};"
                          for name, vals in (v for v in ENUMS.values()))
     slots = "\n".join(
@@ -151,6 +159,7 @@ struct Row {{
   RefSource ref_source; FootZ foot_z;
   bool arm_blend_enter, crossfade_enter;
   Safety safety; Exit exit;
+  float vx_bwd, vx_fwd, vy_max, wz_max;   // base_vel 명령 봉투(크기) — modes.yaml vel_box = 그 모드 head 의 학습 범위
   const char* gait_key;
 }};
 
@@ -182,7 +191,7 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--check", action="store_true"); g.add_argument("--write", action="store_true")
-    ap.add_argument("--mjlab", type=pathlib.Path, default=pathlib.Path.home() / "mjlab1.4/mjlab_g1_mode45")
+    ap.add_argument("--mjlab", type=pathlib.Path, default=DEFAULT_MJLAB)
     a = ap.parse_args()
     header_text, py_text = build(a.mjlab)
     outputs = [(HEADER, header_text), (PYGEN, py_text)]

@@ -1,0 +1,88 @@
+{
+  "exported_at": "2026-11-21",
+  "slot": "261121_v1_cup_efppo_98k5",
+  "trial": "v1",
+  "trial_day": "2026-11-21",
+  "summary": "컵 들고 걷기 EFPPO head (98.5k) + 명령 줄(다듬기 1·3 · 미리보기 0.3 s) — 시뮬 20 s 무넘침 99.9 %",
+  "watch": [
+    "출발·정지에서 컵(오른손)이 실효 중력 쪽으로 미리 기우나",
+    "조작 반응 0.3 s 지연이 조종에 문제없나",
+    "2 m/s 이상에서 컵 흔들림"
+  ],
+  "note": "skill1 컵 걷기 EFPPO(δ 1.0 · κ 47 · 위험 경계 0.8 · 리셋/순간이동 마스크 2 s) 98,497. obs 3009 = policy 2270 + 미리보기 736 + cmd_preview 3 (계약 v2 + cmd_preview:3:1). 학습 env 필터는 선속도 2 · 6 · wz 통과, 배포 필터는 선속도 1.0 · 3 · wz 4 · 12(사용자 11-19 · 11-20, 원장 = mjlab cmd_governor.DEPLOY_*). 시뮬(학습 env, 킥 없음 · 학습 명령 범위 전체 · 리셋/순간이동 뒤 4 s 제외) 20 s 무넘침 99.91 %(다섯 시드 2/2,303), 달리기 추종비 0.79 ~ 0.83. 외란에는 넘친다(몸통 킥 0.5 m/s 32 %). 컵 = 오른손 머그 250 ml 로 학습 — 실기에 손 · 컵 고정 방법 미정. 기록 = aiws mjlab_g1_motion/experiments/261028_cup_walk_autoresearch_log.md 11-20 ~ 11-21.",
+  "staged_by": "deploy/scripts/stage_candidates.py",
+  "requires": [
+    "obs_contract",
+    "gait_mode_table",
+    "ref_foot_height_ref",
+    "gait_settle",
+    "gait_min_swing",
+    "safety_per_joint",
+    "mode_table",
+    "obs_contract_v2",
+    "mode5_driver",
+    "ground_safety",
+    "limb_z_obs",
+    "cmd_line"
+  ],
+  "sampling_steps": "6",
+  "actor_hidden_dims": "[1024, 1024, 1024, 512]",
+  "obs_dim": "3009",
+  "obs_contract_version": "2",
+  "obs_contract": "base_ang_vel:3:10,projected_gravity:3:10,command:58:10,motion_root_ori_b:6:10,joint_pos:29:10,joint_vel:29:10,actions:29:10,base_vel:3:10,mask:8:10,foot_z:2:10,limb_z:4:10,mode5_cmd:53:10,preview_on:1:1,preview_k1:35:1,preview:700:1,cmd_preview:3:1",
+  "flow_base_checkpoint": "logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt",
+  "mode1_ckpt": "logs/rsl_rl/g1_student/2026-11-20_11-11-00_m1e_efppo_d10_k47_h08_rmask2_resume93k5_5k/model_98497.pt",
+  "mode1_run": "2026-11-20_11-11-00_m1e_efppo_d10_k47_h08_rmask2_resume93k5_5k",
+  "mode1_launch_commit": "2fba9aa9e3dd86e557de97a100f9e80f86cd5625",
+  "mode1_launch_commit_inferred": false,
+  "mode2_ckpt": "none",
+  "mode3_ckpt": "none",
+  "manifest": "motions/g1_flow_specialists_c2.yaml",
+  "deploy_min_swing": 0.08,
+  "gait_parity": {
+    "근거": "체크포인트 run 의 training_meta.json commit 에서 stage4_mode1_env_cfg.FOOT_GEN 을 읽어 대조",
+    "train_FOOT_GEN": {
+      "cadence_scale": 1.15,
+      "settle_eff": 0.15,
+      "settle_phase": 0.07,
+      "turn_k": 0.3,
+      "stance_z": 0.066,
+      "settle_steps": {
+        "1": 100.0
+      },
+      "min_swing": {
+        "1": 0.08
+      }
+    },
+    "min_swing": "학습 FOOT_GEN.min_swing[1] = 0.08 -> 동일 (train ≡ deploy)"
+  },
+  "verify": {
+    "onnx_vs_torch": "max|Δ| = 6.199e-06 (tol 0.0001) OK · modes 1",
+    "graph": "그래프 검증 OK — GEMM 45 = enc 4 + motion 2 + actor 5×6 + heads 9",
+    "obs_contract_sum": "obs 계약 16항 합=3009 == obs 3009  OK",
+    "mask_slice": "mask slice (1672, 1680) == env.command_mask()  OK",
+    "heads_pairing": [
+      "head mode1: base 짝 OK — 정책 쪽 비트 동일, critic 만 다른 판 (keep_139499_criticlimb_cup.pt) · cmd_mode 1 (2026-11-20_11-11-00_m1e_efppo_d10_k47_h08_rmask2_resume93k5_5k)"
+    ],
+    "onnx_md5": "dbc36e5c1132f6fbfd1316e9aedae7f5",
+    "sim2sim_walk": "미실행 — 사용자가 확인",
+    "real_robot": "미실행"
+  },
+  "export_cmd": "cd /home/piene/mjlab1.4/mjlab_g1_cupauto_walk && /home/piene/.local/bin/uv run --no-sync --with onnxruntime==1.22.0 python -m mjlab_g1_motion.scripts.tools.export_multihead_onnx --flow-base-checkpoint logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt --manifest motions/g1_flow_specialists_c2.yaml --head 1=logs/rsl_rl/g1_student/2026-11-20_11-11-00_m1e_efppo_d10_k47_h08_rmask2_resume93k5_5k/model_98497.pt --sampling-steps 6 --out exported/261121_v1_cup_efppo_98k5/policy.onnx",
+  "deployed": {
+    "status": "pending — stage_candidates --robot 또는 policy_slot push"
+  },
+  "export_commit": {
+    "head": "ddaed72c40a13b16d23269b50a2a00691bb743e3",
+    "dirty": [],
+    "at": "2026-11-21T01:02:37"
+  },
+  "heads": {
+    "1": "logs/rsl_rl/g1_student/2026-11-20_11-11-00_m1e_efppo_d10_k47_h08_rmask2_resume93k5_5k/model_98497.pt"
+  },
+  "modes": [
+    1
+  ],
+  "mjlab_ws": "/home/piene/mjlab1.4/mjlab_g1_cupauto_walk",
+  "clips": 0
+}

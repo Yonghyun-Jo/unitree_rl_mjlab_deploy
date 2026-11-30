@@ -19,6 +19,10 @@ done
 for t in test_gui_poll; do
   [ -f $t.cpp ] && run $t -std=gnu++17 -O3 -DNDEBUG -Wall -Wextra -I../include $t.cpp
 done
+# 컵 걷기 명령 줄(CmdLine.h: 다듬기 + 미리보기 지연) == 학습 함수(골든 golden_cmd_line.inc) — 릴리스와 같은 -O3 -DNDEBUG.
+for t in test_cmd_line; do
+  [ -f $t.cpp ] && run $t -std=gnu++17 -O3 -DNDEBUG -Wall -Wextra -I../include $t.cpp
+done
 # StateDump 는 쓰기 스레드(std::thread)가 있어 링크에 -pthread 가 필요하다 — 위 루프와 갈라 둔다.
 # Mimic 재진입(stay 를 여러 번 도는 것)에서 close() 없이 다시 열면 std::terminate 가 나던
 # 회귀(2026-09-22)를 여기서 잡는다.
@@ -48,12 +52,17 @@ done
 for t in test_height_estimator test_motion_preview test_safety_policy; do   # Eigen 이 필요한 순수 헤더 테스트 (-Werror=switch 유지)
   [ -f $t.cpp ] && run $t -std=gnu++17 -O2 -Wall -Wextra -Werror=switch -I../include -I/usr/include/eigen3 $t.cpp
 done
+# SuperMimic 참조 열(SuperMimicRef.h): goal 640칸이 학습 env 와 같은가(골든 = gen_smimic_golden.py) + 이음·유지의 성질.
+# 릴리스 빌드와 같은 -O3 -DNDEBUG — Eigen 임시 참조 UB 는 -O3 에서만 드러난다(로봇 g++ 9.4 · Eigen 3.3.7 에서도 이 줄이 돈다).
+for t in test_supermimic_ref; do
+  [ -f $t.cpp ] && run $t -std=gnu++17 -O3 -DNDEBUG -Wall -Wextra -I../include -I/usr/include/eigen3 $t.cpp
+done
 [ -f test_no_mode_ordinals.sh ] && { bash test_no_mode_ordinals.sh && echo "ok   no_mode_ordinals" || { echo "FAIL no_mode_ordinals"; fail=1; }; }
 # 아케이드 기동 스크립트 창 ctrl 환경 — 허용 목록 밖 G1_*(실험용 덮어쓰기)가 g1_ctrl 에 닿지 않는가(tmux · g1_ctrl 없이)
 [ -f test_run_g1_arcade_env.sh ] && { bash test_run_g1_arcade_env.sh >"$OUT/run_env.out" 2>&1 && echo "ok   run_g1_arcade_env" \
   || { echo "FAIL run_g1_arcade_env"; tail -8 "$OUT/run_env.out"; fail=1; }; }
 # shm 바이트 배치(C++ 구조체 ↔ python FMT) + policy_slot push 게이트 + 헤드리스 도구의 t=0 판정 — 표준 라이브러리만 쓴다(uv 불필요)
-for t in test_gui_shm_layout test_status_shm_layout test_arcade_shm_layout test_vr_shm_layout test_policy_slot_gate test_headless_pre_t0 test_masked_gui_posture_rows test_gui_clip_order; do
+for t in test_gui_shm_layout test_status_shm_layout test_arcade_shm_layout test_vr_shm_layout test_policy_slot_gate test_headless_pre_t0 test_masked_gui_posture_rows test_gui_clip_order test_slot_fallback_mirror test_cmd_line_slot test_mode5_presets_parity test_mode5_presets_rows; do
   [ -f $t.py ] && { python3 $t.py >"$OUT/$t.out" 2>&1 && echo "ok   $t" || { echo "FAIL $t"; tail -5 "$OUT/$t.out"; fail=1; }; }
 done
 
@@ -98,10 +107,13 @@ fi
 # 아예 없다. 거기서 실패로 치면 배포 전 점검이 통째로 빨개지므로, 없으면 skip 하고 통과시킨다
 # (없다는 사실은 줄로 남는다). 생성기 자체의 «파일 없음 = 실패» 거동은 그대로 둔다 — 존재 판정은
 # 여기, 실행은 저기.
+# 모드 표의 학습 쪽 원장은 표의 «모든 행» 을 가진 워크트리다 — 생성기 기본값(DEFAULT_MJLAB)과 같은 곳.
+#   2026-11-14: mode9(쭈그려 걷기)가 생겨 crouch_skill 로 옮겼다. 아래 다른 생성기(mode5 프리셋 등)의 원장 MJLAB 과 별개다.
 MJLAB="${G1_MJLAB:-$HOME/mjlab1.4/mjlab_g1_mode45}"
-if [ -f "$MJLAB/src/mjlab_g1_motion/mode_spec.py" ] \
+MODE_SPEC_MJLAB="${G1_MODE_SPEC_MJLAB:-$HOME/mjlab1.4/mjlab_g1_crouch}"
+if [ -f "$MODE_SPEC_MJLAB/src/mjlab_g1_motion/mode_spec.py" ] \
    && command -v python3 >/dev/null 2>&1 && python3 -c "import yaml" >/dev/null 2>&1; then
-  if python3 ../../../scripts/gen_mode_table_header.py --check --mjlab "$MJLAB" >"$OUT/gen.out" 2>&1
+  if python3 ../../../scripts/gen_mode_table_header.py --check --mjlab "$MODE_SPEC_MJLAB" >"$OUT/gen.out" 2>&1
   then echo "ok   mode_table_generated"
   else echo "FAIL mode_table_generated"; tail -5 "$OUT/gen.out"; fail=1
   fi
@@ -127,6 +139,16 @@ if [ -x "$HOME/.local/bin/uv" ] && [ -f "$MJLAB/src/mjlab_g1_motion/mode5_preset
   else echo "FAIL gen_preview_golden"; tail -5 "$OUT/pv.out"; fail=1; fi
 else
   echo "skip uv 생성기 검사 (mjlab uv 환경 없음)"
+fi
+
+# 명령 줄 골든(golden_cmd_line.inc) == 학습 함수(cmd_governor · cmd_preview) — 그 함수가 있는 워크트리(cup_auto_walk)의 uv 환경으로.
+CMDLINE_MJLAB="${G1_CMDLINE_MJLAB:-$HOME/mjlab1.4/mjlab_g1_cupauto_walk}"
+if [ -x "$HOME/.local/bin/uv" ] && [ -f "$CMDLINE_MJLAB/src/mjlab_g1_motion/tasks/mdp/cmd_governor.py" ]; then
+  if env -u LD_LIBRARY_PATH -u CONDA_PREFIX -u CONDA_DEFAULT_ENV "$HOME/.local/bin/uv" run --project "$CMDLINE_MJLAB" --no-sync \
+       python ../../../scripts/gen_cmd_line_golden.py --check >"$OUT/cmdline.out" 2>&1; then echo "ok   gen_cmd_line_golden"
+  else echo "FAIL gen_cmd_line_golden"; tail -5 "$OUT/cmdline.out"; fail=1; fi
+else
+  echo "skip gen_cmd_line_golden (cup_auto_walk 워크트리 없음: $CMDLINE_MJLAB)"
 fi
 
 # mode6 사지 LUT(LimbLut.h · golden_limb_lut.inc) == 학습 limb_lut (final_v6 워크트리 · 그 venv 의 torch 로 골든을 다시 낸다).

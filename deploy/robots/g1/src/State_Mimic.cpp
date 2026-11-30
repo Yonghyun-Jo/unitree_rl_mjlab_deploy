@@ -7,9 +7,12 @@
 #include "DeployFeatures.h"         // 슬롯이 요구하는 C++ 기능 ↔ 이 바이너리가 아는 기능
 #include "HeightEstimator.h"
 #include "Mode5Driver.h"
+#include "Mode5PresetsCup.h"
+#include "Mode5PresetsCupQ.h"
 #include "MotionPreview.h"
 #include "SafetyPolicy.h"           // 넘어짐·qd_warn 을 표의 안전 등급 + 명령·자세로 가른다
 #include "CmdSlew.h"
+#include "CmdLine.h"
 #include "GuiPoll.h"               // GuiCtrl 구조체 + 프레임 판정(0x6704 v2 · 0x6705 중계)
 #include "MaskedStatus.h"          // 상태 칸 /dev/shm/g1_masked_status (g1_ctrl → 중계, 정책 틱마다)
 #include "LimbLut.h"                // mode6 사지 높이 명령 (학습 limb_lut 1:1, gen_limb_lut_header.py)                // base_vel 명령 필터 = 선형 slew 1.5 (유일한 필터)
@@ -114,6 +117,11 @@ static std::array<float, 4> g_limb_z{};
 static g1::limb_lut::Clock g_limb_clock;           // mode6 에 들어올 때마다 위상 0 에서 (학습은 에피소드마다 무작위 위상)
 static bool g_limb_prev = false;                   // 지난 틱이 기는 모드였나 (들어온 에지 = 시계 reset)
 static std::vector<float> g_motion_block(g1::preview::DIM, 0.f);   // motion_preview 가 아니면 전부 0
+// 컵 걷기 명령 줄(CmdLine.h). 생성자가 State_Mimic::cmd_line_cfg_ 에 담고 enter() 가 건다(인스턴스가 둘).
+// g_cmd_raw = 다듬은 명령(지연 «전») — 관측 항 cmd_preview 가 읽는다. 정책 스레드가 틱마다 쓴다.
+// 블록이 없는 슬롯은 꺼져 있다(g_cmd_line_cfg.on() == false) = 종전 slew 경로, g_cmd_raw 는 0 인 채 아무도 안 읽는다.
+static g1::cmd_line::Config g_cmd_line_cfg;
+static std::array<float, 3> g_cmd_raw{};
 // 지금 들어간 슬롯이 미리보기 관측 항(motion_preview_on/_k1/motion_preview)을 «선언» 했나.
 // 생성자가 State_Mimic::obs_has_preview_ 에 담고 enter() 가 건다(slot_modes_ 와 같은 이유 — 인스턴스가 둘).
 // 🔴 false(계약 v1 슬롯)면 미리보기를 계산하지 않고 클립 속도 배열도 요구하지 않는다: v1 슬롯도
@@ -207,7 +215,7 @@ static bool g_commanded_upright() {
             if (c->loader && c->loader->frame >= 0 && c->loader->frame < (int)c->loader->root_quaternions.size())
                 clip_tilt = g1::quat_tilt_deg(c->loader->quat(c->loader->frame));
     std::optional<double> m5_z;
-    if (row.mode5_cmd_live && g_m5.active()) m5_z = m5::PRESETS[g_m5.preset()].z;
+    if (row.mode5_cmd_live && g_m5.active()) m5_z = g_m5.table()[g_m5.preset()].z;
     return g1::safety::commanded_upright(row, clip_tilt, m5_z);
 }
 
@@ -269,13 +277,16 @@ static constexpr float VX_MAX_FWD  = 2.5f;   // 전진 상한
 static constexpr float VX_MAX_BWD  = 1.5f;   // 후진 상한(크기)
 static constexpr float KB_MAXVY    = 0.8f;
 static constexpr float KB_MAXW     = 2.0f;
-// 🔴 기는 모드(crawl_cmd_live = mode6) 명령 봉투 = 학습 stage4_mode6_env_cfg.CMD_BASE_VEL
-//    vx(-0.3, 0.5) · vy(-0.3, 0.3) · wz(-1.0, 1.0) (2026-10-28). 위의 mode1 봉투를 그대로 쓰면 풀스틱 전진이 학습의
-//    5배(2.5 m/s)다. 그 모드에선 풀스틱 = 이 봉투의 끝이고, 키보드·GUI·VR 합도 여기서 자른다(g_joystick_base_vel).
-static constexpr float CRAWL_VX_FWD = 0.5f;
-static constexpr float CRAWL_VX_BWD = 0.3f;
-static constexpr float CRAWL_MAXVY  = 0.3f;
-static constexpr float CRAWL_MAXW   = 1.0f;
+// 🔴 모드별 명령 봉투 = 모드 표의 성질(ModeTable.h vx_bwd·vx_fwd·vy_max·wz_max ← config/modes.yaml vel_box
+//    = 그 모드 head 의 학습 CMD_BASE_VEL). 풀스틱 = 그 모드 봉투의 끝이고, 키보드·GUI·VR 합도 여기서 자른다
+//    (g_joystick_base_vel). 기는 모드(6)는 0.3/0.5/0.3/1.0(2026-10-28, 전엔 CRAWL_* 상수), 쭈그려 걷기(9)는
+//    0.5/1.0/0.4/1.0(2026-11-14). 위의 VX_MAX_*·KB_MAX* 는 키보드 누적의 바깥 한계 = mode1 봉투 — 모든 행이 그 안이다.
+static constexpr bool g1_vel_boxes_within_kb_caps() {
+    for (const mode_table::Row& r : mode_table::ROWS)
+        if (r.vx_bwd > VX_MAX_BWD || r.vx_fwd > VX_MAX_FWD || r.vy_max > KB_MAXVY || r.wz_max > KB_MAXW) return false;
+    return true;
+}
+static_assert(g1_vel_boxes_within_kb_caps(), "modes.yaml vel_box 가 키보드 누적 한계(VX_MAX_*·KB_MAX*)보다 넓다 — 끝까지 못 민다");
 // vx 전용 비대칭 클램프. 이 함수 밖에서 vx 를 clamp 하지 말 것(대칭으로 새기 쉽다).
 static inline float clamp_vx(float v) { return std::clamp(v, -VX_MAX_BWD, VX_MAX_FWD); }
 
@@ -606,25 +617,17 @@ static std::array<float, 3> g_joystick_base_vel(isaaclab::ManagerBasedRLEnv* env
         // deadzone: a real pad always exists (data.joystick != null); centered-stick drift
         // would otherwise ADD to the GUI/keyboard command and make the robot judder.
         auto dz = [](float v, float d) { return std::abs(v) < d ? 0.0f : v; };
-        // 풀스틱 = 학습 봉투의 끝. vx 는 미는 방향에 따라 스케일이 다르다(전진 2.5 / 후진 1.5).
+        // 풀스틱 = 그 모드 학습 봉투의 끝(표의 vel_box). vx 는 미는 방향에 따라 스케일이 다르다(mode1 전진 2.5 / 후진 1.5).
+        const mode_table::Row& R = g_mode.row();
         const float sx = dz(joy->ly(), DEAD);
-        if (g_mode.row().crawl_cmd_live) {               // 기는 모드: 풀스틱 = 그 모드의 학습 봉투 끝
-            jx =  sx * (sx >= 0.0f ? CRAWL_VX_FWD : CRAWL_VX_BWD);
-            jy = -CRAWL_MAXVY * dz(joy->lx(), DEAD);
-            jw = -CRAWL_MAXW  * dz(joy->rx(), DEAD);
-        } else {
-            jx =  sx * (sx >= 0.0f ? VX_MAX_FWD : VX_MAX_BWD);
-            jy = -KB_MAXVY * dz(joy->lx(), DEAD);
-            jw = -KB_MAXW  * dz(joy->rx(), DEAD);
-        }
+        jx =  sx * (sx >= 0.0f ? R.vx_fwd : R.vx_bwd);
+        jy = -R.vy_max * dz(joy->lx(), DEAD);
+        jw = -R.wz_max * dz(joy->rx(), DEAD);
     }
-    if (g_mode.row().crawl_cmd_live)
-        return { std::clamp(g_kb_vx + jx, -CRAWL_VX_BWD, CRAWL_VX_FWD),
-                 std::clamp(g_kb_vy + jy, -CRAWL_MAXVY, CRAWL_MAXVY),
-                 std::clamp(g_kb_wz + jw, -CRAWL_MAXW, CRAWL_MAXW) };
-    return { clamp_vx(g_kb_vx + jx),
-             std::clamp(g_kb_vy + jy, -KB_MAXVY, KB_MAXVY),
-             std::clamp(g_kb_wz + jw, -KB_MAXW, KB_MAXW) };
+    const mode_table::Row& R = g_mode.row();
+    return { std::clamp(g_kb_vx + jx, -R.vx_bwd, R.vx_fwd),
+             std::clamp(g_kb_vy + jy, -R.vy_max, R.vy_max),
+             std::clamp(g_kb_wz + jw, -R.wz_max, R.wz_max) };
 }
 
 Eigen::Quaternionf robot_quat_w(isaaclab::ManagerBasedRLEnv* env)
@@ -782,6 +785,13 @@ REGISTER_OBSERVATION(motion_preview_k1)
 REGISTER_OBSERVATION(motion_preview)
 {
     return std::vector<float>(g_motion_block.begin() + 1 + g1::preview::STEP, g_motion_block.end());
+}
+
+// 명령 미리보기 (학습 `cmd_preview` 그룹 3 칸, history 1) = 다듬은 명령의 «지금» 값. 컨트롤러가 실행하는 명령
+// (base_vel_command)은 이것의 cmd_line.preview_steps 틱 전 값이다 — 정책이 곧 올 출발·정지를 먼저 본다.
+REGISTER_OBSERVATION(cmd_preview)
+{
+    return std::vector<float>(g_cmd_raw.begin(), g_cmd_raw.end());
 }
 
 // yaw-local base velocity command [vx, vy, wz]. The controller (g_loco, updated once per
@@ -1075,10 +1085,10 @@ State_Mimic::State_Mimic(int state_mode, std::string state_string)
             }
             ms.push_back(m);
         }
-        // 폴백 = 표의 첫 행. 그 행이 없는 «한 skill 슬롯» 은 첫 모드가 직립 버튼(mode5_cmd_live)을 가질 때만
-        // 받는다(ModeRuntime.h slot_fallback_mode, 2026-11-03).
+        // 폴백 = 표의 첫 행. 그 행이 없는 «한 skill 슬롯» 은 첫 모드가 스스로 서는 명령(직립 버튼 mode5_cmd_live ·
+        // 명령만으로 서서 걷기)을 가질 때만 받는다(ModeRuntime.h slot_fallback_mode, 2026-11-03 · 11-14).
         if (g1::slot_fallback_mode(ms) == 0) {
-            spdlog::critical("[mode] 슬롯 '{}' 의 modes: 에 폴백 모드 {} 가 없고, 첫 모드도 스스로 서는 명령(자세 버튼)이 없다 "
+            spdlog::critical("[mode] 슬롯 '{}' 의 modes: 에 폴백 모드 {} 가 없고, 첫 모드도 스스로 서는 명령(자세 버튼·서서 걷기)이 없다 "
                              "— qd 안전 래치를 조작자가 풀 수 없다 (rules/ADDING_A_MODE.md 함정 (a))",
                              slot_name, G1_FALLBACK_MODE);
             die_startup();
@@ -1086,14 +1096,43 @@ State_Mimic::State_Mimic(int state_mode, std::string state_string)
         slot_modes_ = ms;
     }
     fallback_mode_ = g1::slot_fallback_mode(slot_modes_);
+    // mode5 버튼 표(기능 mode5_presets_cup). 담기만 하고 거는 것은 enter() — 위 modes: 와 같은 이유 · 같은 죽이는 방식.
+    if (dcfg["mode5_presets"]) {
+        std::string v;
+        try { v = dcfg["mode5_presets"].as<std::string>(); } catch (const std::exception&) { v = "?"; }
+        if (v != "cup" && v != "cupq" && v != "default") {
+            spdlog::critical("[m5] 슬롯 '{}' 의 deploy.yaml mode5_presets: '{}' 는 모르는 값 — default · cup · cupq 중 하나", slot_name, v);
+            die_startup();
+        }
+        bool req = false;
+        if (dcfg["requires"] && dcfg["requires"].IsSequence())
+            for (const auto& n : dcfg["requires"]) req = req || n.as<std::string>() == "mode5_presets_" + v;
+        if (v != "default" && !req) {
+            spdlog::critical("[m5] 슬롯 '{}' 은 mode5_presets: {} 인데 requires 에 mode5_presets_{} 이 없다 — 옛 바이너리가 기본 표로 "
+                             "조용히 돌린다. deploy.yaml 의 requires 에 더할 것", slot_name, v, v);
+            die_startup();
+        }
+        m5_cup_ = (v == "cup");
+        m5_cupq_ = (v == "cupq");
+    }
+    if (m5_cup_)
+        spdlog::info("[m5] 슬롯 '{}' 버튼 표 = 컵 판(Mode5PresetsCup.h — 컵 팔 «닿지 마라» · 드러누움 유지 t_goal {} s 상한)",
+                     slot_name, m5::PRESETS_CUP[m5::preset_by_key('n')].hold_t_goal_max);
+    if (m5_cupq_)
+        spdlog::info("[m5] 슬롯 '{}' 버튼 표 = 컵 네발 판(Mode5PresetsCupQ.h — 컵 판 + 네발 기기 x 유지 z_mask 0 · 상한 없음)", slot_name);
     {
         std::string s; for (int m : slot_modes_) s += std::to_string(m) + " ";
         spdlog::info("[mode] {} (슬롯 '{}') 이 아는 모드: {}  — 거는 것은 enter()",
                      state_string, slot_name, s);
-        if (fallback_mode_ != G1_FALLBACK_MODE)
+        if (fallback_mode_ != G1_FALLBACK_MODE && mode_table::row(fallback_mode_).mode5_cmd_live)
             spdlog::warn("[mode] 슬롯 '{}' 은 mode{} 가 없는 한 skill 슬롯 — 안전 폴백 = mode{} «{}» "
                          "(체류는 직립 버튼으로 시작 · qd_warn 은 직립 버튼, 직립 유지에 도착하면 풀린다)",
                          slot_name, G1_FALLBACK_MODE, fallback_mode_, m5::PRESETS[m5::ENTER_PRESET].name);
+        else if (fallback_mode_ != G1_FALLBACK_MODE)
+            spdlog::warn("[mode] 슬롯 '{}' 은 mode{} 가 없는 한 skill 슬롯 — 안전 폴백 = mode{} «{}» "
+                         "(명령만으로 서서 걷는 모드 · 체류는 이 모드로 시작 · qd_warn 은 키 '{}')",
+                         slot_name, G1_FALLBACK_MODE, fallback_mode_, mode_table::row(fallback_mode_).name,
+                         mode_table::row(fallback_mode_).key);
     }
     env = std::make_unique<isaaclab::ManagerBasedRLEnv>(
         dcfg,
@@ -1158,6 +1197,50 @@ State_Mimic::State_Mimic(int state_mode, std::string state_string)
             clip_list_paths.push_back(p.string());
         }
         spdlog::info("[clip] 슬롯 '{}' clips: {} 개 — 클립 칸 «demo6» 뒤에 이 순서로", slot_name, clip_list_.size());
+    }
+    // 명령 줄(다듬기 + 미리보기 지연, CmdLine.h) — 슬롯이 cmd_line: 을 선언했을 때만. 관측 항 cmd_preview 와 짝이다:
+    // 항만 있고 지연이 없으면 정책이 «미리» 본 명령이 곧바로 실행되고, 지연만 있고 항이 없으면 조작만 늦어진다.
+    // 둘 다 학습과 다른 입력이라 여기서 죽인다(생성자 = 모터가 PD 에 물리기 전).
+    {
+        bool obs_cmd_preview = false;
+        for (const auto& t : env->observation_manager->group_terms("obs"))
+            if (t.name == "cmd_preview") obs_cmd_preview = true;
+        const YAML::Node cl = dcfg["cmd_line"];
+        if (cl && !cl.IsNull()) {
+            try {
+                if (!cl.IsMap()) throw std::runtime_error("cmd_line: 은 맵이어야 한다");
+                auto limits = [&](const char* key, g1::cmd_line::Limits& out) {
+                    if (!cl[key]) return;
+                    const auto v = cl[key].as<std::vector<float>>();
+                    if (v.size() != 2 || !(v[0] > 0.f) || !(v[1] > 0.f))
+                        throw std::runtime_error(std::string("cmd_line.") + key + " 는 양수 둘 [a_max, j_max]");
+                    out = {v[0], v[1]};
+                };
+                limits("filter_lin", cmd_line_cfg_.lin);
+                limits("filter_wz", cmd_line_cfg_.wz);
+                if (cl["preview_steps"]) cmd_line_cfg_.delay_steps = cl["preview_steps"].as<int>();
+                if (cmd_line_cfg_.delay_steps < 0 || cmd_line_cfg_.delay_steps > 250)
+                    throw std::runtime_error("cmd_line.preview_steps 는 0 ~ 250 틱");
+            } catch (const std::exception& e) {
+                spdlog::critical("[cmd_line] 슬롯 '{}' 의 cmd_line: 을 읽지 못했다 — {}", slot_name, e.what());
+                die_startup();
+            }
+        }
+        if (obs_cmd_preview != (cmd_line_cfg_.delay_steps > 0)) {
+            spdlog::critical("[cmd_line] 슬롯 '{}': 관측 항 cmd_preview({}) 와 cmd_line.preview_steps({}) 가 짝이 아니다 — "
+                             "미리보기 정책은 둘 다 있어야 한다", slot_name, obs_cmd_preview ? "있음" : "없음",
+                             cmd_line_cfg_.delay_steps);
+            die_startup();
+        }
+        if (cmd_line_cfg_.on())
+            spdlog::info("[cmd_line] {} (슬롯 '{}') 다듬기 선속도 a {:.2f} · j {:.2f} · wz {} · 미리보기 지연 {} 틱 "
+                         "(slew 1.5 대신 이 줄, 이 슬롯의 모든 모드에)", state_string, slot_name,
+                         cmd_line_cfg_.lin.a_max, cmd_line_cfg_.lin.j_max,
+                         cmd_line_cfg_.wz.on() ? fmt::format("a {:.2f} · j {:.2f}", cmd_line_cfg_.wz.a_max, cmd_line_cfg_.wz.j_max)
+                                               : std::string("통과"),
+                         cmd_line_cfg_.delay_steps);
+        else
+            spdlog::info("[cmd_line] {} (슬롯 '{}') 없음 — 명령 필터는 slew 1.5 (CmdSlew.h)", state_string, slot_name);
     }
     if (obs_has_preview_) {
         auto need_preview = [&](const std::shared_ptr<MotionLoader_>& l, const char* name, const std::string& path) {
@@ -1638,6 +1721,9 @@ void State_Mimic::enter()
     // 미리보기 항 선언도 «지금 들어가는 슬롯» 의 것으로 (생성자가 담아 둔 값). 클립 속도 배열 검사는
     // 생성자가 이미 했다(모터 전 — 여기서 죽이면 PD 가 걸린 채 lowcmd 가 끊긴다).
     g_obs_has_preview = obs_has_preview_;
+    // 명령 줄도 «지금 들어가는 슬롯» 의 것으로. 체류는 멈춤에서 시작한다 — 아래 env->reset() 의 이력 채우기도 0 을 본다.
+    g_cmd_line_cfg = cmd_line_cfg_;
+    g_cmd_raw = {0.f, 0.f, 0.f};
     // mode5 로 들어오는 또 하나의 길 = FSM 재진입. 모드는 체류를 넘어 남으므로(mode5 에서 p·안전 전이로
     // 나갔다가 다시 m) 정책 루프의 전환 에지가 안 생겨 진입 처리가 안 돈다 → 여기서 같은 규칙을 건다.
     // 안 걸면 지난 체류의 자세(예: 드러누움 hold)가 서 있는 로봇에 그대로 명령된다.
@@ -1645,6 +1731,8 @@ void State_Mimic::enter()
     //    스레드 시작 때 한 번 더)이 항의 지금 값을 이력 10칸 전부에 복사한다(ObservationTermCfg::reset).
     //    안 맞추면 지난 체류의 마지막 mode5 명령이 첫 0.2 s 이력을 채운다. 사본을 tick 해 진짜 드라이버는
     //    t=0 에 둔다(첫 틱 명령 = 가는 중 · t_goal 0 — 도착 누적 dt < HOLD_S 라 z·g 와 무관).
+    // 버튼 표도 «지금 들어가는 슬롯» 의 것으로(생성자가 담아 둔 값) — 드라이버를 그 표로 새로 만든다(상태는 아래에서 정한다).
+    g_m5 = g1::Mode5Driver(0.02, m5_cupq_ ? &m5::PRESETS_CUPQ : m5_cup_ ? &m5::PRESETS_CUP : &m5::PRESETS);
     if (g_mode.row().mode5_cmd_live) {
         g_m5.press(m5::ENTER_PRESET);
         g_m5_cmd = g1::Mode5Driver(g_m5).tick(g_z_fk, {0.f, 0.f, -1.f});
@@ -1757,6 +1845,9 @@ void State_Mimic::enter()
         // base_vel 명령 필터(slew) 상태 — 이 스레드(= 이 체류)의 지역 변수라 체류마다 0 에서 시작한다
         // (전엔 루프 안의 함수 static 이라 지난 체류의 값에서 이어졌다).
         g1::cmd_slew::State bv_f;   // 명령 필터 상태 — 체류마다 «멈춤» 에서 시작
+        // 컵 걷기 명령 줄(슬롯이 cmd_line: 을 선언했을 때만 쓴다) — 같은 이유로 체류마다 멈춤 · 빈 줄에서 시작.
+        g1::cmd_line::State cmd_line;
+        g1::cmd_line::reset(cmd_line, g_cmd_line_cfg);
         // mode5 «도착» 로그의 에지 기억도 같은 이유로 이 스레드(= 이 체류)의 지역 변수다(전엔 함수 static 이라
         // 지난 체류의 hold 가 남아 재진입 첫 도착 줄이 빠질 수 있었다 — 로그만).
         bool m5_hold_prev = false;
@@ -1962,8 +2053,8 @@ void State_Mimic::enter()
                                              qd_now, qd_j, jname(qd_j), js_qd_warn_, js_over_ticks_);
                                 g1::SafetyLog::shared().event("qd_warn", qd_j, jname(qd_j), qd_now, js_qd_warn_, "-> 직립 버튼 강제");
                             } else {
-                                spdlog::warn("[safety] qd_warn LATCHED  |qd|={:.2f} rad/s @ {} {} (warn {:.1f} 을 {}틱 연속 초과) -> 폴백 모드 강제. 복귀=키 '1'",
-                                             qd_now, qd_j, jname(qd_j), js_qd_warn_, js_over_ticks_);
+                                spdlog::warn("[safety] qd_warn LATCHED  |qd|={:.2f} rad/s @ {} {} (warn {:.1f} 을 {}틱 연속 초과) -> 폴백 모드 강제. 복귀=키 '{}'",
+                                             qd_now, qd_j, jname(qd_j), js_qd_warn_, js_over_ticks_, fb_row.key);
                                 g1::SafetyLog::shared().event("qd_warn", qd_j, jname(qd_j), qd_now, js_qd_warn_, "-> 폴백 모드 강제");
                             }
                         }
@@ -2070,7 +2161,14 @@ void State_Mimic::enter()
             // 명령 필터 = 선형 slew 1.5 (CmdSlew.h). 급한 조작이 걸음에 충격으로 가지 않게, 0 에는 정확히 닿게.
             {
                 auto bv = g_joystick_base_vel(env.get());
-                g1::cmd_slew::step(bv_f, bv, 0.02f);
+                if (g_cmd_line_cfg.on()) {
+                    // 다듬기 → raw(관측 cmd_preview) → 지연 → exec(컨트롤러 입력). slew 는 겹쳐 걸지 않는다(학습 줄과 같게).
+                    g1::cmd_line::step(cmd_line, g_cmd_line_cfg, bv, 0.02f);
+                    g_cmd_raw = cmd_line.raw;
+                    bv_f.x = cmd_line.exec;
+                } else {
+                    g1::cmd_slew::step(bv_f, bv, 0.02f);
+                }
                 g_loco.update(bv_f.x, g_mode.mode());
                 if (od) {   // G1_OBS_CSV: 봉투로 자른 명령 → slew → 컨트롤러가 정책에 보이는 base_vel
                     g1::ObsDumpRow& r = g1::ObsDump::shared().stage();

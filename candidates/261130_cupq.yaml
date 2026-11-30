@@ -1,0 +1,81 @@
+# 컵 네발 기립 세 판(κ80 · slosh10 · E6) 상위 후보 — 아케이드 네발 K 비교용(시뮬 전용, 실기 아님). 11-30.
+day: 261130
+candidates:
+  - alias: v1
+    label: cupq_s10_73k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: logs/rsl_rl/g1_student/2026-11-29_20-40-05_m5e_qstart_ins1_pq6_efppo_d05_psi80_slosh10_rt_from68k_10k/model_73000.pt
+    modes: [5]
+    summary: "slosh10 73,000 — 학습 sim DR 0 시드 4 무넘침 86.2 %"
+    watch: ["시뮬 전용"]
+    note: "네발 기립 EFPPO head(cup_auto, 학습 물리 real_torso, E5 67,999 에서 이어 학습 10k). 버튼 표 = 컵 네발 판(mode5_presets cupq). 원장 = aiws mjlab_g1_motion/experiments/261122_cup_prone_quad_getup.md (추가 30)."
+  - alias: v2
+    label: cupq_s10_73k5
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: logs/rsl_rl/g1_student/2026-11-29_20-40-05_m5e_qstart_ins1_pq6_efppo_d05_psi80_slosh10_rt_from68k_10k/model_73500.pt
+    modes: [5]
+    summary: "slosh10 73,500 — DR 0 시드 4 75.7 %"
+    watch: ["시뮬 전용"]
+    note: "네발 기립 EFPPO head(cup_auto, 학습 물리 real_torso, E5 67,999 에서 이어 학습 10k). 버튼 표 = 컵 네발 판(mode5_presets cupq). 원장 = aiws mjlab_g1_motion/experiments/261122_cup_prone_quad_getup.md (추가 30)."
+  - alias: v3
+    label: cupq_s10_76k5
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: logs/rsl_rl/g1_student/2026-11-29_20-40-05_m5e_qstart_ins1_pq6_efppo_d05_psi80_slosh10_rt_from68k_10k/model_76500.pt
+    modes: [5]
+    summary: "slosh10 76,500 — DR 0 시드 4 75.3 %"
+    watch: ["시뮬 전용"]
+    note: "네발 기립 EFPPO head(cup_auto, 학습 물리 real_torso, E5 67,999 에서 이어 학습 10k). 버튼 표 = 컵 네발 판(mode5_presets cupq). 원장 = aiws mjlab_g1_motion/experiments/261122_cup_prone_quad_getup.md (추가 30)."
+  - alias: v4
+    label: cupq_s10_71k5
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: logs/rsl_rl/g1_student/2026-11-29_20-40-05_m5e_qstart_ins1_pq6_efppo_d05_psi80_slosh10_rt_from68k_10k/model_71500.pt
+    modes: [5]
+    summary: "slosh10 71,500 — DR 0 시드 0+1 74.3 %"
+    watch: ["시뮬 전용"]
+    note: "네발 기립 EFPPO head(cup_auto, 학습 물리 real_torso, E5 67,999 에서 이어 학습 10k). 버튼 표 = 컵 네발 판(mode5_presets cupq). 원장 = aiws mjlab_g1_motion/experiments/261122_cup_prone_quad_getup.md (추가 30)."
+  - alias: v5
+    label: cupq_e6_75k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: /home/piene/mjlab1.4/_cup_demo/ckpt_e6_dogi/2026-11-29_17-30-41_m5e_qstart_ins1_pq6_efppo_d05_psi80_lr1e5_rt_from68k_10k/model_75000.pt
+    modes: [5]
+    summary: "E6(lr 1e-5) 75,000 — DR 0 시드 0+1 73.8 %"
+    watch: ["시뮬 전용"]
+    note: "네발 기립 EFPPO head(cup_auto, 학습 물리 real_torso, E5 67,999 에서 이어 학습 10k). 버튼 표 = 컵 네발 판(mode5_presets cupq). 원장 = aiws mjlab_g1_motion/experiments/261122_cup_prone_quad_getup.md (추가 30)."
+  - alias: v6
+    label: cupq_k80_72k5
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: logs/rsl_rl/g1_student/2026-11-29_19-05-06_m5e_qstart_ins1_pq6_efppo_d05_psi80_k80_rt_from68k_10k/model_72500.pt
+    modes: [5]
+    summary: "κ80 72,500 — DR 0 시드 0+1 67.5 %"
+    watch: ["시뮬 전용"]
+    note: "네발 기립 EFPPO head(cup_auto, 학습 물리 real_torso, E5 67,999 에서 이어 학습 10k). 버튼 표 = 컵 네발 판(mode5_presets cupq). 원장 = aiws mjlab_g1_motion/experiments/261122_cup_prone_quad_getup.md (추가 30)."

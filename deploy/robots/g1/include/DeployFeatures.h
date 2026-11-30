@@ -51,6 +51,13 @@ inline const std::vector<std::string>& known()
         "obs_contract_v2",
         // mode5 자세 버튼(Mode5Driver) + 골반 높이 추정(z_fk) + 이탈 조건에 실측 자세. 2026-09-22.
         "mode5_driver",
+        // 2026-11-28: 슬롯 deploy.yaml 의 mode5_presets: cup — mode5 버튼 표를 컵 판(Mode5PresetsCup.h: 컵 팔 R_hand · R_elbow
+        //   모든 자세 «닿지 마라» · 드러누움 유지 t_goal 1.25 s 상한)으로. 옛 바이너리는 이 키를 «조용히 무시» 하고 기본 표를
+        //   준다(컵 head 가 누워 기다리다 2.4 s 쯤 옆으로 돌아눕는다, 11-22 sim2sim) -> 컵 판 슬롯은 이 기능을 요구한다.
+        "mode5_presets_cup",
+        // 2026-11-29: mode5_presets: cupq — 컵 네발 판(Mode5PresetsCupQ.h: 컵 판 + 네발 기기 x 행 = 학습 네발 유지 z_mask 0 ·
+        //   유지 상한 없음). 컵 네발 기립 head(네발 출발 학습)의 슬롯이 요구한다. 옛 바이너리는 기본 표로 조용히 돈다.
+        "mode5_presets_cupq",
         // 넘어짐·qd_warn 을 표의 안전 등급으로 가른다(SafetyPolicy.h). 2026-09-22. GroundCapable 모드의
         //   넘어짐 판정 관문: 클립 재생 = 클립 현재 프레임 골반 기울기 < 57.3° (이력 안 봄) · mode5 = «명령 직립 ∧
         //   최근 1 s 에 섰음(z_fk ≥ 0.65 ∧ 기울기 < 57.3°)» · 명령에 자세가 없는 모드 = 판정 안 함.
@@ -70,6 +77,15 @@ inline const std::vector<std::string>& known()
         //   버튼이 있는 mode5)가 된다(ModeRuntime.h slot_fallback_mode). 옛 바이너리는 «modes: 에 폴백 모드가 없다» 로
         //   기동을 거부하지만, 거부 이유가 «재빌드» 로 읽히도록 이름으로도 막는다.
         "slot_fallback",
+        // 2026-11-15: SuperMimic 상태(State_SuperMimic) — 슬롯 deploy.yaml 의 smimic: 블록(클립 구간 목록 · 이음 설정)과
+        //   관측 항 smimic_command(580) · smimic_anchor_ori(60) = 미래 참조 10 프레임(5 프레임 간격). 이 상태가 없는
+        //   바이너리는 config.yaml 의 FSM type 에서 먼저 죽지만, 슬롯 쪽에서도 이름으로 막는다.
+        "smimic_ref_stream",
+        // 2026-11-21: 컵 걷기 명령 줄 — 슬롯 deploy.yaml 의 cmd_line: 블록(다듬기 한계 filter_lin · filter_wz + 미리보기 지연
+        //   preview_steps, CmdLine.h)과 관측 항 cmd_preview(3, 다듬은 명령의 지금 값 = ONNX 입력 맨 끝). 이 블록이 있으면
+        //   slew 1.5 대신 이 줄이 명령을 다듬고, 컨트롤러는 preview_steps 틱 늦은 명령을 실행한다. 옛 바이너리는 블록을
+        //   «조용히 무시» 하고 관측 계약 대조에서야 죽는다 -> 이름으로도 막는다.
+        "cmd_line",
     };
     return k;
 }

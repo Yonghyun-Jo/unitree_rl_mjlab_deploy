@@ -3,6 +3,7 @@
 #include "FSM/State_FixStand.h"
 #include "FSM/State_RLBase.h"
 #include "State_Mimic.h"
+#include "State_SuperMimic.h"
 #include "ArcadeGate.h"   // G1_ARCADE 값(arcade_request) — 아케이드 경로면 FSM 설정 = config.yaml 에서 위험 전이를 지운 노드
 #if G1_HAVE_ARCADE
 #include "ArcadeConfig.h" // arcade_config_from(config.yaml 노드) — 아케이드 경로의 FSM 설정(정본 = config.yaml 하나)

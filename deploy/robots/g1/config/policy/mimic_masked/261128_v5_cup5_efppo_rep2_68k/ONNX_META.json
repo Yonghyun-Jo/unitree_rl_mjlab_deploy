@@ -1,0 +1,76 @@
+{
+  "exported_at": "2026-11-28",
+  "slot": "261128_v5_cup5_efppo_rep2_68k",
+  "trial": "v5",
+  "trial_day": "2026-11-28",
+  "summary": "v1(77k) 와 같은 설정의 두 번째 run — 무작위화에서 덜 쏟음 (68k)",
+  "watch": [
+    "v1(77k) 와 같은 순서(눕기 n → 3 s 이상 뒤 직립 z)에서 기립 중 컵 흔들림이 77k 보다 작나",
+    "기립 중 몸통이 돌 때 오른팔이 컵을 수직으로 들고 있나",
+    "일어선 뒤 4 s 동안 컵 흔들림 · 몸통 기울기"
+  ],
+  "note": "skill5 컵 들고 기립 EFPPO head, 논문 main(11-28). rep2 = 77k 의 run(⑯)과 같은 출발(a 61,499) · 같은 2단계 설정(기준 critic 61,499 · δ 0.25 · κ 40 · c 0.3275 · 위험 경계 = 넘침각의 80 %)으로 다시 돌린 run(다른 것 = 난수 · GPU, cup_auto 6baaec9). 계보: ④ 처음부터 EFPPO → ⑥ EFPPO 42.5k → ⑨ EFPPO 끔 → a 새 명령표(supstart) · 생성기(restC1) 61.5k → rep2 EFPPO 6.5k 의 68,000. base = v6final c3m6 199,498. 고른 법 = 학습 DR(밀기 뺌) 시드 0 으로 rep2 의 500 간격 39 점 중 최고. 시뮬(클립 끝 리셋 막음 · 누운 자세 도착 3 s 뒤 물 평형 · 10 s 누웠다 직립 버튼 · 선 뒤 4 s): 학습 DR(밀기 뺌, 마찰 0.3 ~ 1.6 · 질량 · 무게중심 · 인코더 · 관성 · 반발) 시드 0 ~ 3 무넘침 95.8 % ±0.5(n 1,842, 고르는 데 안 쓴 시드 1 ~ 3 도 95.8 %) · 기립 중 넘침 3.4 % · 최고 ψ 중앙 39.7° · p99 52.0° / DR 없음 99.4 % ±0.3(n 849) · 기립 중 0.0 % · ψ 34.8° · 기립 3.22 s · 일어섬 100 %. 77k 대비: 학습 DR 87.1 → 95.8 %, DR 없음 99.0 → 99.4 %, 기립 2.98 → 3.22 s(조금 느림). 약점: 같은 run 의 이웃 체크포인트는 48 ~ 96 % 로 흔들린다(측정으로 고름) · 몸통 밀기는 학습 DR 에서 뺐다 · 컵 든 채 눕는 동작은 학습 범위 밖(누운 뒤에 컵을 끼운다) · 넘침 판정은 시뮬 출렁임 모델(1 차 진자 · ζ 0.05) 기준. 명령 = 오른손 · 오른 팔꿈치 «닿지 마라»(명령표 cupR), 눕기 버튼 t_goal 상한 1.25 s — C++ 버튼 표가 컵 판이어야 같은 조건. 기록 = aiws mjlab_g1_motion/experiments/261122_cup_paper_arms.md «11-28 main 다시 교체» · 261114_cup_spill_body_vs_arm.md (추가 97 · 98).",
+  "staged_by": "deploy/scripts/stage_candidates.py",
+  "requires": [
+    "obs_contract",
+    "gait_mode_table",
+    "ref_foot_height_ref",
+    "gait_settle",
+    "gait_min_swing",
+    "safety_per_joint",
+    "mode_table",
+    "obs_contract_v2",
+    "mode5_driver",
+    "ground_safety",
+    "limb_z_obs",
+    "slot_fallback"
+  ],
+  "sampling_steps": "6",
+  "actor_hidden_dims": "[1024, 1024, 1024, 512]",
+  "obs_dim": "3006",
+  "obs_contract_version": "2",
+  "obs_contract": "base_ang_vel:3:10,projected_gravity:3:10,command:58:10,motion_root_ori_b:6:10,joint_pos:29:10,joint_vel:29:10,actions:29:10,base_vel:3:10,mask:8:10,foot_z:2:10,limb_z:4:10,mode5_cmd:53:10,preview_on:1:1,preview_k1:35:1,preview:700:1",
+  "flow_base_checkpoint": "logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt",
+  "mode1_ckpt": "none",
+  "mode1_run": "",
+  "mode1_launch_commit": "",
+  "mode1_launch_commit_inferred": false,
+  "mode2_ckpt": "none",
+  "mode3_ckpt": "none",
+  "manifest": "motions/g1_flow_specialists_c3_m6.yaml",
+  "deploy_min_swing": 0.0,
+  "gait_parity": {
+    "근거": "체크포인트 run 의 training_meta.json commit 에서 stage4_mode1_env_cfg.FOOT_GEN 을 읽어 대조",
+    "train_FOOT_GEN": {},
+    "min_swing": "mode1 없음 (한 skill 슬롯) — FOOT_GEN·min_swing 해당 없음"
+  },
+  "verify": {
+    "onnx_vs_torch": "max|Δ| = 5.245e-06 (tol 0.0001) OK · modes 1,2,3,4,5",
+    "graph": "그래프 검증 OK — GEMM 45 = enc 4 + motion 2 + actor 5×6 + heads 9",
+    "obs_contract_sum": "obs 계약 15항 합=3006 == obs 3006  OK",
+    "mask_slice": "mask slice (1672, 1680) == env.command_mask()  OK",
+    "heads_pairing": [
+      "head mode5: base 짝 OK — 정책 쪽 비트 동일, critic 만 다른 판 (keep_199498_privc_cup_arm.pt) · cmd_mode 5 (2026-11-27_14-07-34_m5e_supstart_restC1_efppo_d025_psi80_from61k5_rep2)"
+    ],
+    "onnx_md5": "9c8d6200758357c4112d59672a29fdf2",
+    "sim2sim_walk": "미실행 — 사용자가 확인",
+    "real_robot": "미실행"
+  },
+  "export_cmd": "cd /home/piene/mjlab1.4/mjlab_g1_final && /home/piene/.local/bin/uv run --no-sync --with onnxruntime==1.22.0 python -m mjlab_g1_motion.scripts.tools.export_multihead_onnx --flow-base-checkpoint logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt --manifest motions/g1_flow_specialists_c3_m6.yaml --head 5=logs/rsl_rl/g1_student/2026-11-27_14-07-34_m5e_supstart_restC1_efppo_d025_psi80_from61k5_rep2/keep_68000.pt --sampling-steps 6 --out exported/261128_v5_cup5_efppo_rep2_68k/policy.onnx",
+  "deployed": {
+    "status": "pending — stage_candidates --robot 또는 policy_slot push"
+  },
+  "export_commit": {
+    "head": "a5d963ccae54b38a62cbd5cd8765078f538fba33",
+    "dirty": [],
+    "at": "2026-11-28T10:44:17"
+  },
+  "heads": {
+    "5": "logs/rsl_rl/g1_student/2026-11-27_14-07-34_m5e_supstart_restC1_efppo_d025_psi80_from61k5_rep2/keep_68000.pt"
+  },
+  "modes": [
+    5
+  ],
+  "mjlab_ws": "/home/piene/mjlab1.4/mjlab_g1_final",
+  "clips": 0
+}

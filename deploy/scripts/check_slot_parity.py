@@ -263,11 +263,16 @@ def _extract_truth(src, out):
         res["foot_gen_defaults"] = None
         res["foot_gen_defaults_error"] = repr(e)[:200]
     st = {}
-    for m in (1, 2, 3, 4, 5, 6):
+    for m in range(1, 10):
         try:
             M = _il.import_module("mjlab_g1_motion.tasks.stage4_mode%d_env_cfg" % m)
-            st[str(m)] = dict(present=True, has_foot_gen=hasattr(M, "FOOT_GEN"),
-                              FOOT_GEN=js(getattr(M, "FOOT_GEN", None)), CMD_BASE_VEL=js(getattr(M, "CMD_BASE_VEL", None)))
+            # 그 모드 전용 이름이 있으면 그것 — stage4_mode9 는 mode1 의 FOOT_GEN·CMD_BASE_VEL 을 import 해 두고
+            # 자기 값은 FOOT_GEN_M9·CMD_BASE_VEL_M9 로 env 에 건다(add_cmd_conditioned_events). 없으면 종전 이름.
+            fg_n = "FOOT_GEN_M%d" % m if hasattr(M, "FOOT_GEN_M%d" % m) else "FOOT_GEN"
+            cb_n = "CMD_BASE_VEL_M%d" % m if hasattr(M, "CMD_BASE_VEL_M%d" % m) else "CMD_BASE_VEL"
+            st[str(m)] = dict(present=True, has_foot_gen=hasattr(M, fg_n),
+                              FOOT_GEN=js(getattr(M, fg_n, None)), CMD_BASE_VEL=js(getattr(M, cb_n, None)),
+                              FOOT_GEN_name=fg_n, CMD_BASE_VEL_name=cb_n)
         except Exception as e:                                # noqa: BLE001 — base commit 에는 없을 수 있다
             st[str(m)] = dict(present=False, error=repr(e)[:200])
     res["stage4"] = st
@@ -467,21 +472,12 @@ def cpp_facts():
         if t:
             regs |= set(re.findall(r"REGISTER_OBSERVATION\((\w+)\)", t))
     f["registered"] = regs
-    caps = {}
+    # 명령 봉투는 C++ 상수가 아니라 모드 표 행의 vel_box 에서 읽는다(아래 mode_rows, 2026-11-14).
     if sm:
-        for k in ("VX_MAX_FWD", "VX_MAX_BWD", "KB_MAXVY", "KB_MAXW"):
-            m = re.search(r"static constexpr float %s\s*=\s*([0-9.]+)f?;" % k, sm)
-            caps[k] = float(m.group(1)) if m else None
-        crawl = {}
-        for k in ("CRAWL_VX_FWD", "CRAWL_VX_BWD", "CRAWL_MAXVY", "CRAWL_MAXW"):   # 기는 모드 봉투 (기능 mode6_crawl)
-            m = re.search(r"static constexpr float %s\s*=\s*([0-9.]+)f?;" % k, sm)
-            crawl[k] = float(m.group(1)) if m else None
-        f["crawl_caps"] = crawl
         m = re.search(r'n\["source"\]\s*\?\s*n\["source"\]\.as<std::string>\(\)\s*:\s*"(\w+)"', sm)
         f["gait_source_default"] = m.group(1) if m else None
         m = re.search(r"REGISTER_OBSERVATION\(command_mask\)\s*\{(.*?)\n\}", sm, re.S)
         f["command_mask_body"] = m.group(1) if m else None
-    f["caps"] = caps
     if ob:
         m = re.search(r"REGISTER_OBSERVATION\(last_action\)\s*\{(.*?)\n\}", ob, re.S)
         f["last_action_body"] = m.group(1) if m else None
@@ -489,12 +485,16 @@ def cpp_facts():
     if mt:
         for m in re.finditer(r'\{(\d+),\s*"(\w+)",\s*\'(.)\',\s*\{\{([^}]*)\}\},\s*'
                              r'(true|false),\s*(true|false),\s*(true|false),\s*(true|false),\s*(true|false),\s*'
-                             r'(true|false),\s*(true|false),\s*RefSource::(\w+),\s*FootZ::(\w+),[^"]*"(\w+)"\}', mt):
+                             r'(true|false),\s*(true|false),\s*RefSource::(\w+),\s*FootZ::(\w+),\s*'
+                             r'(true|false),\s*(true|false),\s*Safety::(\w+),\s*Exit::(\w+),\s*'
+                             r'([0-9.]+)f,\s*([0-9.]+)f,\s*([0-9.]+)f,\s*([0-9.]+)f,\s*"(\w+)"\}', mt):
             g = m.groups()
-            rows[int(g[0])] = dict(name=g[1], bits=[float(x.strip().rstrip("f")) for x in g[3].split(",")],
+            rows[int(g[0])] = dict(name=g[1], key=g[2], bits=[float(x.strip().rstrip("f")) for x in g[3].split(",")],
                                    track_upper=g[4] == "true", track_lower=g[5] == "true",
-                                   base_vel_live=g[6] == "true", crawl_cmd_live=g[10] == "true",
-                                   foot_z=g[12], gait_key=g[13])
+                                   base_vel_live=g[6] == "true", mode5_cmd_live=g[9] == "true",
+                                   crawl_cmd_live=g[10] == "true", ref_source=g[11], foot_z=g[12],
+                                   safety=g[15], exit=g[16],
+                                   vel_box=[float(g[17]), float(g[18]), float(g[19]), float(g[20])], gait_key=g[21])
     f["mode_rows"] = rows
     known = None
     if df:
@@ -567,6 +567,128 @@ def onnx_facts(path):
             if all(v is not None for v in vs):
                 slices.append(dict(start=int(vs[0].ravel()[0]), end=int(vs[1].ravel()[0]), axis=int(vs[2].ravel()[0])))
     return dict(meta=md, inputs=ins, outputs=outs, slices=slices)
+
+
+def cmd_line_rows(contract_names, dep_cmd_line, onnx_meta, head_train_args, step_dt):
+    """컵 걷기 명령 줄(기능 cmd_line)의 행 — [(rid, 항목, 학습/원장, 배포, 판정, 메모)].
+    계약에 cmd_preview 항도 없고 deploy.yaml 에 cmd_line: 도 없으면 빈 목록(옛 슬롯은 행이 안 생긴다).
+
+    cmd.preview: 지연 칸 수 — head 의 train_args `cmd_preview_s` ÷ step_dt == ONNX 메타 cmd_preview_steps == deploy.yaml.
+    cmd.filter : 다듬기 한계 — ONNX 메타 cmd_filter_lin · cmd_filter_wz(export 시점 학습 repo cmd_governor.DEPLOY_*) == deploy.yaml.
+                 학습 env 의 필터(train_args `cmd_governor`)와 다른 것은 의도라 메모로만 적는다."""
+    has_obs = "cmd_preview" in contract_names
+    cl = dep_cmd_line if isinstance(dep_cmd_line, dict) else None
+    if not has_obs and dep_cmd_line is None:
+        return []
+    if has_obs != (cl is not None):
+        return [("cmd.preview", "명령 미리보기 지연 (cmd_line.preview_steps)",
+                 "ONNX 계약 cmd_preview 항 %s" % ("있음" if has_obs else "없음"),
+                 "deploy.yaml cmd_line: %s" % ("없음" if cl is None else "있음"), V_FAIL,
+                 "관측 항 cmd_preview 와 cmd_line: 블록은 짝이다")]
+    ta = head_train_args or {}
+    probs = []
+    try:
+        secs = float(ta.get("cmd_preview_s") or 0.0)
+        t_steps = int(round(secs / float(step_dt))) if step_dt else None
+    except (TypeError, ValueError):
+        secs, t_steps = None, None
+    try:
+        o_steps = int(str(onnx_meta.get("cmd_preview_steps") or "").strip())
+    except ValueError:
+        o_steps = None
+    d_steps = cl.get("preview_steps")
+    if not head_train_args:
+        probs.append("mode1 head 의 train_args.json 을 못 읽음")
+    if not (t_steps and o_steps and t_steps == o_steps == d_steps):
+        probs.append("지연 칸 수가 다르다: 학습 %s · ONNX 메타 %s · 배포 %s" % (t_steps, o_steps, d_steps))
+    rows = [("cmd.preview", "명령 미리보기 지연 (cmd_line.preview_steps)",
+             "train_args cmd_preview_s %s ÷ step_dt %s = %s 틱 · ONNX cmd_preview_steps %s" % (secs, step_dt, t_steps, o_steps),
+             "deploy.yaml cmd_line.preview_steps %s" % d_steps, V_FAIL if probs else V_PASS, " · ".join(probs))]
+
+    def meta_pair(key):
+        v = str(onnx_meta.get(key) or "").strip()
+        return None if v in ("", "none") else [float(x) for x in v.split(",")]
+    probs = []
+    pairs = {}
+    for key, dkey, need in (("cmd_filter_lin", "filter_lin", True), ("cmd_filter_wz", "filter_wz", False)):
+        try:
+            want = meta_pair(key)
+        except ValueError:
+            want = "?"
+        got = cl.get(dkey)
+        got = None if got is None else [float(x) for x in got]
+        pairs[dkey] = (want, got)
+        if want == "?" or (need and want is None):
+            probs.append("ONNX 메타 %s 를 못 읽음" % key)
+        elif not _same(want, got):
+            probs.append("%s: ONNX 메타 %s ≠ 배포 %s" % (dkey, _fmt(want), _fmt(got)))
+    tg, tw = ta.get("cmd_governor"), ta.get("cmd_governor_wz")
+    note = "학습 env 필터 선속도 %s · wz %s — 배포 값과 다른 것은 의도(급한 명령으로 학습, 부드러운 명령으로 배포)" % (
+        _fmt(tg) if tg else "없음", _fmt(tw) if tw else "통과")
+    rows.append(("cmd.filter", "명령 다듬기 한계 (cmd_line.filter_lin · filter_wz)",
+                 "ONNX 메타 cmd_filter_lin %s · cmd_filter_wz %s (export 시점 cmd_governor.DEPLOY_*)" % (
+                     _fmt(pairs["filter_lin"][0]), _fmt(pairs["filter_wz"][0])),
+                 "deploy.yaml filter_lin %s · filter_wz %s" % (_fmt(pairs["filter_lin"][1]), _fmt(pairs["filter_wz"][1])),
+                 V_FAIL if probs else V_PASS, " · ".join(probs + [note])))
+    return rows
+
+
+M5_PRESETS_SRC = "src/mjlab_g1_motion/mode5_presets.py"
+M5_HEADERS = {"default": "deploy/robots/g1/include/Mode5Presets.h", "cup": "deploy/robots/g1/include/Mode5PresetsCup.h",
+              "cupq": "deploy/robots/g1/include/Mode5PresetsCupQ.h"}
+M5_CUP_FAMILY = ("cup", "cupq")   # 컵 팔 «닿지 마라» 학습 head 가 쓸 수 있는 판(cupq = 컵 판 + 네발 유지 x 행, 2026-11-29)
+
+
+def mode5_presets_rows(mjlab, head_ta, head_commit, dep, read=None, git=None):
+    """mode5 버튼 표(기능 mode5_presets_cup · mode5_presets_cupq, 2026-11-28 · 29)의 행 — [(rid, 항목, 학습/원장, 배포, 판정, 메모)].
+    학습 = mode5 head 의 train_args `mode5_cmd_dir`(컵 팔 «닿지 마라» 로 바꾼 표 = 이름에 `cupR`, make_cup_cmd_tables) ·
+    배포 = deploy.yaml `mode5_presets`(없음 = default). 컵 판이면 requires 에 mode5_presets_cup 이 있어야 하고(옛 바이너리는
+    이 키를 조용히 무시하고 기본 표를 쓴다), 헤더 원장 commit 의 mode5_presets.py 가 head 학습 commit 의 것과 같아야 한다."""
+    read = read or _read
+    git = git or (lambda *a: _git(mjlab, *a))
+    ta = head_ta or {}
+    cmd_dir = str(ta.get("mode5_cmd_dir") or "")
+    want = "cup" if "cupR" in os.path.basename(cmd_dir.rstrip("/")) else "default"
+    got = str((dep or {}).get("mode5_presets") or "default")
+    reqs = (dep or {}).get("requires") or []
+    probs, notes = [], []
+    if not head_ta:
+        probs.append("mode5 head 의 train_args.json 을 못 읽음")
+    if got not in M5_HEADERS:
+        probs.append("deploy.yaml mode5_presets '%s' 는 모르는 값(default · cup · cupq)" % got)
+    elif got != want and not (want == "cup" and got in M5_CUP_FAMILY):
+        probs.append("학습 명령표 %s(%s) 인데 배포 버튼 표 %s" % (want, os.path.basename(cmd_dir) or "기록 없음", got))
+    if got in M5_CUP_FAMILY and "mode5_presets_" + got not in reqs:
+        probs.append("mode5_presets: %s 인데 requires 에 mode5_presets_%s 이 없다(옛 바이너리는 기본 표로 조용히 돈다)" % (got, got))
+    hdr = read(M5_HEADERS.get(got, M5_HEADERS["default"])) or ""
+    m = re.search(r"mode5_presets\.py @ ([0-9a-f]{7,40})", hdr)
+    hdr_commit = m.group(1) if m else None
+    if got == "cupq":   # 컵 네발 판의 x 행 = 네발 출발 학습의 시작 유지 행(start_hold_rows) — 그 head 만, 같은 행 파일로
+        if "qstart" not in os.path.basename(cmd_dir.rstrip("/")):
+            probs.append("컵 네발 판(cupq)은 네발 출발 학습(명령표 이름에 qstart) head 만 — 이 head 는 %s" % (os.path.basename(cmd_dir) or "기록 없음"))
+        ms = re.search(r"qstart_v1\.npz\(sha256 ([0-9a-f]{12})\)", hdr)
+        ta_sha = str(ta.get("mode5_start_hold_rows_sha256") or "")
+        if not ms:
+            probs.append("Mode5PresetsCupQ.h 의 시작 유지 행 sha 를 못 읽음")
+        elif ta_sha and not ta_sha.startswith(ms.group(1)):
+            probs.append("헤더 근거 시작 유지 행 sha %s 와 head 학습 %s 가 다르다 — 컵 네발 판을 다시 생성할 것" % (ms.group(1), ta_sha[:12]))
+    if got in M5_CUP_FAMILY:
+        if not hdr_commit:
+            probs.append("%s 의 원장 commit 을 못 읽음(+dirty 로 생성했나)" % os.path.basename(M5_HEADERS[got]))
+        elif not head_commit:
+            probs.append("mode5 head 의 학습 commit 을 모른다")
+        else:
+            r = git("diff", "--stat", hdr_commit, head_commit, "--", M5_PRESETS_SRC)
+            if getattr(r, "returncode", 0) != 0:
+                probs.append("git diff %s %s 실패" % (hdr_commit, _short(head_commit)))
+            elif (r.stdout or "").strip():
+                probs.append("헤더 원장 %s 와 학습 %s 의 mode5_presets.py 가 다르다 — 컵 판을 다시 생성할 것" % (hdr_commit, _short(head_commit)))
+    else:
+        notes.append("기본 판 원장 commit 은 head 학습 commit 과 대조하지 않는다(종전과 같음)")
+    return [("cmd.mode5_presets", "mode5 버튼 표 (deploy.yaml mode5_presets)",
+             "mode5_cmd_dir %s → %s · 학습 @%s" % (os.path.basename(cmd_dir.rstrip("/")) or "-", want, _short(head_commit)),
+             "%s (%s @%s)" % (got, os.path.basename(M5_HEADERS.get(got, "?")), hdr_commit or "?"),
+             V_FAIL if probs else V_PASS, " · ".join(probs + notes))]
 
 
 # ── 판정 ────────────────────────────────────────────────────────────────
@@ -743,6 +865,7 @@ def check_slot(slot_root, known_path=KNOWN_DEFAULT):
                  "2": meta.get("mode2_ckpt"), "3": meta.get("mode3_ckpt")}
     head_keys = ["base"] + sorted((k for k in heads if k != "base"), key=int)
     truths, infos, commits = {}, {}, {}
+    head_tas = {}                                           # head 별 train_args.json (명령 줄 행 · cmd_preview 항의 원장)
     for hk in head_keys:
         label = "base" if hk == "base" else "mode%s" % hk
         ck = _ckpt_abs(mjlab, heads[hk])
@@ -772,6 +895,7 @@ def check_slot(slot_root, known_path=KNOWN_DEFAULT):
             if os.path.exists(ta_p):
                 try:
                     ta = json.load(open(ta_p, encoding="utf-8"))
+                    head_tas[label] = ta
                     if ta.get("cmd_mode") is not None and int(ta["cmd_mode"]) != int(hk):
                         probs.append("이 체크포인트는 cmd_mode %s 로 학습됐는데 mode%s 칸에 들어 있다" % (ta["cmd_mode"], hk))
                     tm_ = ta.get("manifest")
@@ -845,6 +969,12 @@ def check_slot(slot_root, known_path=KNOWN_DEFAULT):
     _mt = ((base_t or {}).get("motion_terms") or []) if uses_motion else []
     t_terms = _pt + _mt                                     # ONNX 입력 = [policy 그룹][motion 그룹]
     t_hists = [(base_t or {}).get("obs_history")] * len(_pt) + [(base_t or {}).get("motion_history")] * len(_mt)
+    # 명령 미리보기 항은 base cfg «클래스» 에 없다 — mode1 빌더가 `cmd_preview_s > 0` 일 때 관측 그룹 cmd_preview(3, 이력 없음,
+    # scale·clip 없음)를 붙이고 export 가 입력 맨 끝에 잇는다(limb_z_obs 와 같은 «빌더가 바꾸는 관측»). 원장 = 그 head 의 train_args.
+    _pv_heads = [k for k, ta_ in head_tas.items() if float(ta_.get("cmd_preview_s") or 0.0) > 0.0]
+    if _pv_heads and base_t is not None:
+        t_terms = t_terms + [dict(name="cmd_preview", func="cmd_preview", scale=None, clip=None, history=1)]
+        t_hists = t_hists + [1]
     for i in range(max(len(contract), len(dep_items))):
         c = contract[i] if i < len(contract) else None
         dn, dv = dep_items[i] if i < len(dep_items) else (None, None)
@@ -1033,52 +1163,49 @@ def check_slot(slot_root, known_path=KNOWN_DEFAULT):
                            for m in head_modes),
                 " · ".join("mode%d %s" % (m, _fmt((rows_mt.get(m) or {}).get("bits", [])[:2])) for m in head_modes),
                 V_FAIL if probs else v, " · ".join(probs + ([note] if note else [])))
-    caps = cf.get("caps") or {}
-    for m in (1, 2):
-        if m not in head_modes or not (rows_mt.get(m) or {}).get("base_vel_live"):
+    # 명령 봉투 — 모드마다 «조이스틱 끝 = 그 head 의 학습 범위 끝». 배포 = 모드 표의 vel_box(ModeTable.h 행,
+    # 2026-11-14 부터 — 그 전엔 mode1 공통 상수 VX_MAX_*·KB_MAX* 와 기는 모드 CRAWL_* 상수). 학습 = 그 head commit 의
+    # stage4_modeN CMD_BASE_VEL(모드 전용 이름 CMD_BASE_VEL_M<N> 이 있으면 그것). mode1·2 는 head 가 있으면 늘,
+    # 다른 모드는 슬롯이 내놓을 때만(종전 기는 모드 규칙 그대로).
+    offered = [int(x) for x in ((dep or {}).get("modes") or [])]
+    names_c = [c[0] for c in contract]
+    crawl_modes = [m for m in head_modes if m in offered and (rows_mt.get(m) or {}).get("crawl_cmd_live")]
+    for m in sorted(head_modes):
+        row = rows_mt.get(m) or {}
+        if not row.get("base_vel_live") or (m not in (1, 2) and m not in offered):
             continue
         rid = "cmd.mode%d" % m
         t = truths.get("mode%d" % m)
-        cb = (((t or {}).get("stage4") or {}).get(str(m)) or {}).get("CMD_BASE_VEL")
-        if not cb or None in caps.values() or not caps:
-            rep.add(G, rid, "mode%d 명령 범위 (조이스틱 끝 = 학습 범위의 끝)" % m, _fmt(cb), _fmt(caps), V_FAIL,
-                    "학습 CMD_BASE_VEL 또는 C++ 상한을 못 읽음")
+        st4 = (((t or {}).get("stage4") or {}).get(str(m)) or {})
+        cb = st4.get("CMD_BASE_VEL")
+        box = row.get("vel_box")
+        what = "mode%d 명령 범위 (조이스틱 끝 = 그 head 의 학습 범위 끝)" % m
+        if not cb or not box:
+            rep.add(G, rid, what, _fmt(cb), _fmt(box), V_FAIL, "학습 CMD_BASE_VEL 또는 ModeTable.h 의 vel_box 를 못 읽음")
             continue
-        dvs = {"vx": [-caps["VX_MAX_BWD"], caps["VX_MAX_FWD"]], "vy": [-caps["KB_MAXVY"], caps["KB_MAXVY"]],
-               "wz": [-caps["KB_MAXW"], caps["KB_MAXW"]]}
+        dvs = {"vx": [-box[0], box[1]], "vy": [-box[2], box[2]], "wz": [-box[3], box[3]]}
         tvs = {"vx": cb.get("vx_range"), "vy": cb.get("vy_range"), "wz": cb.get("wz_range")}
         mism = [(k, tvs[k], dvs[k]) for k in ("vx", "vy", "wz") if not _same(tvs[k], dvs[k])]
         rep.row_train[rid] = dict(tvs)
         v, note = judge_mismatches(rid, mism, known, used)
-        rep.add(G, rid, "mode%d 명령 범위 (조이스틱 끝 = 학습 범위의 끝)" % m,
-                "stage4_mode%d CMD_BASE_VEL vx %s vy %s wz %s @%s" % (m, _fmt(tvs["vx"]), _fmt(tvs["vy"]), _fmt(tvs["wz"]),
-                                                                  _short((t or {}).get("commit"))),
-                "C++ vx %s vy %s wz %s (모드 공통)" % (_fmt(dvs["vx"]), _fmt(dvs["vy"]), _fmt(dvs["wz"])), v, note)
+        rep.add(G, rid, what,
+                "stage4_mode%d %s vx %s vy %s wz %s @%s" % (m, st4.get("CMD_BASE_VEL_name", "CMD_BASE_VEL"), _fmt(tvs["vx"]),
+                                                          _fmt(tvs["vy"]), _fmt(tvs["wz"]), _short((t or {}).get("commit"))),
+                "ModeTable.h mode%d vel_box vx %s vy %s wz %s" % (m, _fmt(dvs["vx"]), _fmt(dvs["vy"]), _fmt(dvs["wz"])), v, note)
 
-    # 기는 모드(mode6) — 슬롯이 내놓을 때만. ① 명령 봉투 = 그 head 의 stage4_mode6 CMD_BASE_VEL ② 사지 높이 칸을 켜는
-    # 모드 = 학습 limb_z_live (배포는 crawl_cmd_live 행에서 LUT 를 돈다) ③ LimbLut.h 의 표 = 그 head commit 의 limb_lut_data.
-    offered = [int(x) for x in ((dep or {}).get("modes") or [])]
-    names_c = [c[0] for c in contract]
-    crawl_modes = [m for m in head_modes if m in offered and (rows_mt.get(m) or {}).get("crawl_cmd_live")]
-    ccaps = cf.get("crawl_caps") or {}
-    for m in crawl_modes:
-        rid = "cmd.mode%d" % m
-        t = truths.get("mode%d" % m)
-        cb = (((t or {}).get("stage4") or {}).get(str(m)) or {}).get("CMD_BASE_VEL")
-        if not cb or not ccaps or None in ccaps.values():
-            rep.add(G, rid, "mode%d 명령 범위 (기는 모드 봉투)" % m, _fmt(cb), _fmt(ccaps), V_FAIL,
-                    "학습 CMD_BASE_VEL 또는 C++ CRAWL_* 상한을 못 읽음")
-        else:
-            dvs = {"vx": [-ccaps["CRAWL_VX_BWD"], ccaps["CRAWL_VX_FWD"]], "vy": [-ccaps["CRAWL_MAXVY"], ccaps["CRAWL_MAXVY"]],
-                   "wz": [-ccaps["CRAWL_MAXW"], ccaps["CRAWL_MAXW"]]}
-            tvs = {"vx": cb.get("vx_range"), "vy": cb.get("vy_range"), "wz": cb.get("wz_range")}
-            mism = [(k, tvs[k], dvs[k]) for k in ("vx", "vy", "wz") if not _same(tvs[k], dvs[k])]
-            rep.row_train[rid] = dict(tvs)
-            v, note = judge_mismatches(rid, mism, known, used)
-            rep.add(G, rid, "mode%d 명령 범위 (기는 모드 봉투 = 그 head 의 학습 범위)" % m,
-                    "stage4_mode%d CMD_BASE_VEL vx %s vy %s wz %s @%s" % (m, _fmt(tvs["vx"]), _fmt(tvs["vy"]), _fmt(tvs["wz"]),
-                                                                      _short((t or {}).get("commit"))),
-                    "C++ CRAWL vx %s vy %s wz %s" % (_fmt(dvs["vx"]), _fmt(dvs["vy"]), _fmt(dvs["wz"])), v, note)
+    # 컵 걷기 명령 줄(기능 cmd_line) — 계약에 cmd_preview 항이 있거나 deploy.yaml 에 cmd_line: 이 있을 때만 행이 생긴다.
+    _pv_ta = next((head_tas[k] for k in sorted(head_tas) if float(head_tas[k].get("cmd_preview_s") or 0.0) > 0.0),
+                  head_tas.get("mode1"))
+    for _row in cmd_line_rows(names_c, (dep or {}).get("cmd_line"), md, _pv_ta, (dep or {}).get("step_dt")):
+        rep.add(G, *_row)
+
+    # mode5 버튼 표 — mode5 head 가 있는 슬롯만(기본 판 · 컵 판, 2026-11-28)
+    if "mode5" in commits or "mode5" in head_tas:
+        for _row in mode5_presets_rows(mjlab, head_tas.get("mode5"), commits.get("mode5"), dep):
+            rep.add(G, *_row)
+
+    # 기는 모드(mode6) — 슬롯이 내놓을 때만. ① 사지 높이 칸을 켜는 모드 = 학습 limb_z_live (배포는 crawl_cmd_live 행에서
+    # LUT 를 돈다) ② LimbLut.h 의 표 = 그 head commit 의 limb_lut_data. (명령 봉투는 위 cmd.modeN 이 본다.)
     if crawl_modes or "limb_z" in names_c:
         reqs_c = (dep or {}).get("requires") or []
         bt = base_t or {}
@@ -1143,9 +1270,7 @@ def check_slot(slot_root, known_path=KNOWN_DEFAULT):
         rep.add(G, "gait.reader", "FOOT_GEN 판독기 두 벌이 같은 값을 읽는가 (계측기 자기검증)",
                 "import (그 commit 의 cfg 모듈)", "stage_candidates.foot_gen_at (META gait_parity 를 쓴 판독기)",
                 V_PASS if ok_ else V_FAIL, " · ".join(diff_) if diff_ else ("" if fg_sc else "foot_gen_at 이 아무것도 못 읽었다"))
-    for m in (1, 2):
-        if m not in head_modes:
-            continue
+    for m in sorted(head_modes):                      # 발 생성기를 쓰는 모드 전부(표 foot_z == Gen — 1·2·9)
         row = rows_mt.get(m) or {}
         if row.get("foot_z") != "Gen":
             continue

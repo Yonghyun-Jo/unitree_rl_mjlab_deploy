@@ -44,6 +44,18 @@ int main() {
     CHK(row(5).ref_source == RefSource::None);
     CHK(row(6).base_vel_live && row(6).crawl_cmd_live && row(6).bits[4] == 1.f);
     for (int m = 1; m <= 3; ++m) CHK(row(m).safety == Safety::UprightOnly);
+    // (2b) 쭈그려 걷기(9, 2026-11-14) = mode1 과 같은 명령 꼴(속도 + 발 생성기), 참조 없음, 직립 판정
+    CHK(row(9).base_vel_live && row(9).foot_z == FootZ::Gen && row(9).ref_source == RefSource::None);
+    CHK(!row(9).track_upper && !row(9).track_lower && !row(9).motion_preview && !row(9).crawl_cmd_live);
+    CHK(row(9).bits[7] == 1.f && row(9).safety == Safety::UprightOnly && row(9).key == '9');
+    CHK(std::strcmp(row(9).gait_key, "mode9") == 0);
+    for (int m = 7; m <= 8; ++m) CHK(!row(m).base_vel_live && row(m).foot_z == FootZ::None);   // 자리 표시
+    // (2c) 명령 봉투 = 그 모드 head 의 학습 CMD_BASE_VEL (modes.yaml vel_box)
+    auto box = [](int m, float b, float f, float y, float w) {
+        const Row& r = row(m); return r.vx_bwd == b && r.vx_fwd == f && r.vy_max == y && r.wz_max == w; };
+    CHK(box(1, 1.5f, 2.5f, 0.8f, 2.0f));                        // stage4_mode1 CMD_BASE_VEL vx(-1.5, 2.5)·vy±0.8·wz±2.0
+    CHK(box(6, 0.3f, 0.5f, 0.3f, 1.0f));                        // stage4_mode6 (옛 CRAWL_* 상수)
+    CHK(box(9, 0.5f, 1.0f, 0.4f, 1.0f));                        // stage4_mode9 CMD_BASE_VEL_M9
     // 이탈 조건은 지금 전부 always (2026-09-23 «모드 사이는 언제든지» — modes.yaml 의 exit 열).
     // 조건 자체의 거동은 test_mode_runtime 이 순수 함수(exit_allowed/enter_allowed)로 네 값 다 돌린다.
     for (int m = 1; m <= N_MODES; ++m) CHK(row(m).exit == Exit::Always);

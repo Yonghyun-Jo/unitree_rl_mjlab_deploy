@@ -324,8 +324,9 @@ static void small_rules() {
 struct Tr { const char* st; const char* sect; const char* to; };
 static const Tr kSix[] = {{"FixStand", "transitions", "Velocity"},          {"FixStand", "keyboard_transitions", "Velocity"},
                           {"Velocity", "transitions", "Mimic_Dance1_subject2"}, {"Mimic_Dance1_subject2", "transitions", "Velocity"},
-                          {"Mimic_Masked", "transitions", "Velocity"},      {"Mimic_Masked", "keyboard_transitions", "Velocity"}};
-static bool gone_target(const std::string& t) { return t == "Velocity" || t == "Mimic_Dance1_subject2"; }
+                          {"Mimic_Masked", "transitions", "Velocity"},      {"Mimic_Masked", "keyboard_transitions", "Velocity"},
+                          {"FixStand", "keyboard_transitions", "SuperMimic"}};  // u — 2026-11-30 mode1to6_unified 병합으로 들어온 상태
+static bool gone_target(const std::string& t) { return t == "Velocity" || t == "Mimic_Dance1_subject2" || t == "SuperMimic"; }
 
 // 두 노드가 같은가(스칼라 = 글자, 맵 = 키 집합 · 값, 목록 = 차례).
 static bool same(const YAML::Node& a, const YAML::Node& b, const std::string& at, std::string& where) {
@@ -411,8 +412,8 @@ static void arcade_config_from_drops_six_transitions() {
     YAML::Node sec = want["FSM"][t.st][t.sect];
     if (sec && sec.IsMap() && sec[t.to]) { sec.remove(t.to); ++present; }
   }
-  chk(present == 6, ("④ config.yaml 에 위험 전이 6 개가 있다 — 실제 " + std::to_string(present)).c_str());
-  chk(removed.rfind("6 개:", 0) == 0, ("④ 함수가 지운 수 = 6 — " + removed).c_str());
+  chk(present == 7, ("④ config.yaml 에 위험 전이 7 개가 있다(SuperMimic u 포함) — 실제 " + std::to_string(present)).c_str());
+  chk(removed.rfind("7 개:", 0) == 0, ("④ 함수가 지운 수 = 7 — " + removed).c_str());
   where.clear();
   chk(same(want, arc, "", where), ("④ 6 전이 말고는 config.yaml 과 같다: " + where).c_str());
 
@@ -461,7 +462,7 @@ static void arcade_config_from_drops_six_transitions() {
     std::string e5, r5;
     YAML::Node out5;
     const bool ok5 = ac::arcade_config_from(b5, out5, e5, &r5);
-    chk(ok5 && dangerous_left(static_cast<const YAML::Node&>(out5)["FSM"]) == 0 && r5.rfind("8 개:", 0) == 0 &&
+    chk(ok5 && dangerous_left(static_cast<const YAML::Node&>(out5)["FSM"]) == 0 && r5.rfind("9 개:", 0) == 0 &&
             r5.find("Passive.transitions.Velocity") != std::string::npos && r5.find("FixStand.keyboard_transitions.Passive2(v)") != std::string::npos,
         ("④ 6 개 밖 위험 전이도 지우고 로그 목록에 — " + (ok5 ? r5 : e5)).c_str());
   }

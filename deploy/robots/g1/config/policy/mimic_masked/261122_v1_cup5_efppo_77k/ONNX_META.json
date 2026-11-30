@@ -1,0 +1,76 @@
+{
+  "exported_at": "2026-11-22",
+  "slot": "261122_v1_cup5_efppo_77k",
+  "trial": "v1",
+  "trial_day": "2026-11-22",
+  "summary": "컵 들고 기립 EFPPO head (77k) — 누운 채 컵을 끼운 뒤 직립(z), 시뮬 무넘침 99.0 %",
+  "watch": [
+    "눕기(n) 뒤 3 s 이상 기다렸다 직립(z) — 오른손 컵이 기립 내내 서 있나",
+    "누워 있는 동안 오른팔이 컵 자세(몸 옆 · 수직)로 가만히 있나",
+    "일어선 뒤 4 s 동안 컵 흔들림 · 몸통 기울기"
+  ],
+  "note": "skill5 컵 들고 기립 EFPPO(기준 critic 61,499 · δ 0.25 · κ 40 · 위험 경계 = 넘침각의 80 %(38.8°)) 77,000. 계보(train_args): ④ 처음부터 EFPPO → ⑥ EFPPO 42.5k → ⑨ EFPPO 끔 60k → a 새 명령표(supstart) · 생성기(restC1) 61.5k → 이 run(EFPPO 켬) 80.3k 의 77,000. base = v6final c3m6 199,498. 시뮬(고친 측정 = 클립 끝 리셋 막음 · 끼운 시점에 물 평형 · 10 s 누웠다 직립 버튼 · 방해 없음 · 시드 0+1 · 929 회): 전부 무넘침 99.0 % ±0.3 · 기립 중 넘침 0.4 % · 선 뒤 4 s 0.6 % · 기립 중 컵 최고 기울기(액면 대비) 중앙 36.6° · p99 47.8°(넘침각 48.5°) · 기립 2.98 s · 일어섬 100 %. 약점: 학습 DR(마찰 · 질량 · 인코더, 밀기 제외)에서 86.7 % · 몸통 밀기(0.5 m/s)를 넣으면 0 %(누워서도 쏟음) · 같은 run 의 이웃 체크포인트는 81 ~ 94 %, 79.5k 뒤 11 ~ 17 %(체크포인트를 측정으로 골랐다). 범위 = 누운 채 컵을 끼움 → 직립 → 유지. 컵 든 채 눕는 동작(직립 → n)은 학습 범위 밖이라 쏟는다 — 실기에서는 누운 뒤에 컵을 끼운다. 컵 = 오른손 머그 250 ml 로 학습 — 실기에 손 · 컵 고정 방법 미정. 명령 = 오른손 · 오른 팔꿈치 «닿지 마라»(명령표 cupR), 눕기 버튼은 t_goal 상한 1.25 s. 넘침 판정은 시뮬의 출렁임 모델(1 차 진자 · ζ 0.05) 기준이고 실기 대조는 없다. 기록 = aiws mjlab_g1_motion/experiments/261114_cup_spill_body_vs_arm.md (추가 76 ~ 78).",
+  "staged_by": "deploy/scripts/stage_candidates.py",
+  "requires": [
+    "obs_contract",
+    "gait_mode_table",
+    "ref_foot_height_ref",
+    "gait_settle",
+    "gait_min_swing",
+    "safety_per_joint",
+    "mode_table",
+    "obs_contract_v2",
+    "mode5_driver",
+    "ground_safety",
+    "limb_z_obs",
+    "slot_fallback"
+  ],
+  "sampling_steps": "6",
+  "actor_hidden_dims": "[1024, 1024, 1024, 512]",
+  "obs_dim": "3006",
+  "obs_contract_version": "2",
+  "obs_contract": "base_ang_vel:3:10,projected_gravity:3:10,command:58:10,motion_root_ori_b:6:10,joint_pos:29:10,joint_vel:29:10,actions:29:10,base_vel:3:10,mask:8:10,foot_z:2:10,limb_z:4:10,mode5_cmd:53:10,preview_on:1:1,preview_k1:35:1,preview:700:1",
+  "flow_base_checkpoint": "logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt",
+  "mode1_ckpt": "none",
+  "mode1_run": "",
+  "mode1_launch_commit": "",
+  "mode1_launch_commit_inferred": false,
+  "mode2_ckpt": "none",
+  "mode3_ckpt": "none",
+  "manifest": "motions/g1_flow_specialists_c3_m6.yaml",
+  "deploy_min_swing": 0.0,
+  "gait_parity": {
+    "근거": "체크포인트 run 의 training_meta.json commit 에서 stage4_mode1_env_cfg.FOOT_GEN 을 읽어 대조",
+    "train_FOOT_GEN": {},
+    "min_swing": "mode1 없음 (한 skill 슬롯) — FOOT_GEN·min_swing 해당 없음"
+  },
+  "verify": {
+    "onnx_vs_torch": "max|Δ| = 9.894e-06 (tol 0.0001) OK · modes 1,2,3,4,5",
+    "graph": "그래프 검증 OK — GEMM 45 = enc 4 + motion 2 + actor 5×6 + heads 9",
+    "obs_contract_sum": "obs 계약 15항 합=3006 == obs 3006  OK",
+    "mask_slice": "mask slice (1672, 1680) == env.command_mask()  OK",
+    "heads_pairing": [
+      "head mode5: base 짝 OK — 정책 쪽 비트 동일, critic 만 다른 판 (keep_199498_privc_cup_arm.pt) · cmd_mode 5 (2026-11-19_07-46-53_m5e_supstart_restC1_efppo_d025_psi80_from61k5_to80k)"
+    ],
+    "onnx_md5": "ce91b5a682e3922da770cef3205dc87b",
+    "sim2sim_walk": "미실행 — 사용자가 확인",
+    "real_robot": "미실행"
+  },
+  "export_cmd": "cd /home/piene/mjlab1.4/mjlab_g1_final && /home/piene/.local/bin/uv run --no-sync --with onnxruntime==1.22.0 python -m mjlab_g1_motion.scripts.tools.export_multihead_onnx --flow-base-checkpoint logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt --manifest motions/g1_flow_specialists_c3_m6.yaml --head 5=logs/rsl_rl/g1_student/2026-11-19_07-46-53_m5e_supstart_restC1_efppo_d025_psi80_from61k5_to80k/keep_77000.pt --sampling-steps 6 --out exported/261122_v1_cup5_efppo_77k/policy.onnx",
+  "deployed": {
+    "status": "pending — stage_candidates --robot 또는 policy_slot push"
+  },
+  "export_commit": {
+    "head": "a5d963ccae54b38a62cbd5cd8765078f538fba33",
+    "dirty": [],
+    "at": "2026-11-22T18:28:12"
+  },
+  "heads": {
+    "5": "logs/rsl_rl/g1_student/2026-11-19_07-46-53_m5e_supstart_restC1_efppo_d025_psi80_from61k5_to80k/keep_77000.pt"
+  },
+  "modes": [
+    5
+  ],
+  "mjlab_ws": "/home/piene/mjlab1.4/mjlab_g1_final",
+  "clips": 0
+}
