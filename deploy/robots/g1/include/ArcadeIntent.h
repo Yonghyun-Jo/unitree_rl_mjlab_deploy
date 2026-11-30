@@ -60,8 +60,10 @@ static constexpr const char* ARCADE_INTENT_PATH = "/dev/shm/g1_arcade_intent";
 // core 의 arcade::Event 와 같은 값(types.h: Jump 1 · Crawl 2 · Getup 4 · Lie 8 · Box 16 · Interact 32 · PostureZ 64 · PostureB 128 · PostureN 256 …)
 static constexpr uint32_t INTENT_EV_JUMP = 1, INTENT_EV_CRAWL = 2, INTENT_EV_GETUP = 4, INTENT_EV_LIE = 8, INTENT_EV_BOX = 16;
 static constexpr uint32_t INTENT_EV_POSTURE_Z = 64, INTENT_EV_POSTURE_N = 256;   // 숫자 1(서기) · 숫자 3(눕기)
+static constexpr uint32_t INTENT_EV_CUP = 2048;   // K — 지금 자세에 맞는 컵 정책으로(서 있음 · 누움 · 네발, 판 bt5 — 2026-11-30)
 // 실기에서 정책에 넘기는 이벤트 = 점프 · 포복 · 일어서기 + 서기(z) · 눕기(n). F(interact 32) · 자세 b/h/c · 상자(16) · 옛 눕기(8)는 버린다(사용자 결정 11-09).
-static constexpr uint32_t INTENT_EV_REAL = INTENT_EV_JUMP | INTENT_EV_CRAWL | INTENT_EV_GETUP | INTENT_EV_POSTURE_Z | INTENT_EV_POSTURE_N;
+static constexpr uint32_t INTENT_EV_REAL =
+    INTENT_EV_JUMP | INTENT_EV_CRAWL | INTENT_EV_GETUP | INTENT_EV_POSTURE_Z | INTENT_EV_POSTURE_N | INTENT_EV_CUP;
 
 struct IntentPollState {
     bool     have_frame = false;    // 이 체류에서 유효 프레임을 본 적 있나(없으면 첫 프레임의 event_seq 는 기준선만)

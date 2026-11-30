@@ -92,8 +92,8 @@ def test_magics_match_and_differ():
 def test_event_bits_match_cpp():
     import arcade_intent_shm as i
     src = _src("ArcadeIntent.h")
-    assert i.EVENT_BITS == {"jump": 1, "crawl": 2, "getup": 4, "posture:z": 64, "posture:n": 256}
-    for name, val in (("JUMP", 1), ("CRAWL", 2), ("GETUP", 4), ("POSTURE_Z", 64), ("POSTURE_N", 256)):
+    assert i.EVENT_BITS == {"jump": 1, "crawl": 2, "getup": 4, "posture:z": 64, "posture:n": 256, "cup": 2048}
+    for name, val in (("JUMP", 1), ("CRAWL", 2), ("GETUP", 4), ("POSTURE_Z", 64), ("POSTURE_N", 256), ("CUP", 2048)):
         assert int(re.search(r"INTENT_EV_" + name + r"\s*=\s*(\d+)", src).group(1)) == val, name
     assert [i.EV_JUMP, i.EV_CRAWL, i.EV_GETUP] == [1, 2, 4]
 
@@ -106,7 +106,7 @@ def test_python_real_mask_matches_header():
     val = 0
     for tok in re.findall(r"INTENT_EV_([A-Z_]+)", expr):
         val |= consts[tok]
-    assert val == i.REAL_EVENT_MASK == 327
+    assert val == i.REAL_EVENT_MASK == 2375   # 327 + 컵 K 2048(2026-11-30)
     assert "INTENT_EV_ALL" not in src
 
 

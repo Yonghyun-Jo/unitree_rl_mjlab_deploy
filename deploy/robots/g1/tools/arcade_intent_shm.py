@@ -28,8 +28,8 @@ FMT = "<iIfffiIII"
 FIELDS = ("magic", "seq", "fwd", "side", "turn", "run", "events", "event_seq", "event_age_ms")
 SIZE = 36
 # 실기에서 정책에 넘어가는 이벤트(= C++ INTENT_EV_REAL, core arcade::Event 와 같은 값). F · posture b/h/c · 상자 · 옛 눕기는 실기에서 버린다.
-EVENT_BITS = {"jump": 1, "crawl": 2, "getup": 4, "posture:z": 64, "posture:n": 256}
-REAL_EVENT_MASK = 327
+EVENT_BITS = {"jump": 1, "crawl": 2, "getup": 4, "posture:z": 64, "posture:n": 256, "cup": 2048}   # cup = K(2026-11-30)
+REAL_EVENT_MASK = 2375
 EV_JUMP, EV_CRAWL, EV_GETUP = EVENT_BITS["jump"], EVENT_BITS["crawl"], EVENT_BITS["getup"]
 assert REAL_EVENT_MASK == sum(EVENT_BITS.values())
 

@@ -363,7 +363,7 @@ static void read_intent_file_allocates_nothing() {
 
 // 실기 마스크 — 서기(1)·눕기(3)만 통과, F · b/h/c · 상자 · 옛 눕기는 버리고 센다(로그는 Task 2 의 우편함 몫)
 static void intent_real_mask() {
-    chk(INTENT_EV_REAL == 327, "INTENT_EV_REAL == 327");
+    chk(INTENT_EV_REAL == 2375, "INTENT_EV_REAL == 2375 (327 + 컵 K 2048, 2026-11-30)");
     IntentPollState st; uint32_t seq = arm(st, 10);
     ArcadeIntentFrame f = mk(++seq, 0, 0, 0, 0, 0, 40);
     poll_intent(&f, st);
@@ -377,6 +377,9 @@ static void intent_real_mask() {
     f = mk(++seq, 0, 0, 0, 0, 256, 43, 0);
     r = poll_intent(&f, st);
     chk(r.events == 256 && r.dropped_events == 0, "posture n(눕기) 통과");
+    f = mk(++seq, 0, 0, 0, 0, 2048, 44, 0);
+    r = poll_intent(&f, st);
+    chk(r.events == 2048 && r.dropped_events == 0, "cup(K — 자세별 컵 정책, 2026-11-30) 통과");
 }
 
 static void event_bits_match_core() {
@@ -386,6 +389,7 @@ static void event_bits_match_core() {
         INTENT_EV_BOX == static_cast<uint32_t>(arcade::Event::Box), "event 비트 == core arcade::Event");
     chk(INTENT_EV_POSTURE_Z == static_cast<uint32_t>(arcade::Event::PostureZ), "INTENT_EV_POSTURE_Z == core PostureZ");
     chk(INTENT_EV_POSTURE_N == static_cast<uint32_t>(arcade::Event::PostureN), "INTENT_EV_POSTURE_N == core PostureN");
+    chk(INTENT_EV_CUP == static_cast<uint32_t>(arcade::Event::Cup), "INTENT_EV_CUP == core Cup");
 #else
     std::printf("  skip event_bits_match_core (core 없음 — G1_HAVE_ARCADE 아님)\n");
 #endif
