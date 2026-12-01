@@ -1,0 +1,55 @@
+# 컵 네발 기립 palm 후보 — 아케이드 네발 K 비교용(시뮬 전용, 실기 아님). 12-01 사용자 «엎드림 → 기립 후보를 아케이드에».
+day: 261201
+candidates:
+  - alias: v1
+    label: cupq_palm_88k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: logs/rsl_rl/g1_student/2026-12-01_01-25-08_m5e_qstart_ins1_pq7palm_efppo_d05_psi80_slosh10_rt_from83k_11k/keep_88000.pt
+    modes: [5]
+    summary: "palm 88,000 — 학습 sim DR 0(반발 ζ 1) 96.7 % · 학습 DR 91.4 %"
+    watch: ["시뮬 전용"]
+    note: "네발 기립 EFPPO head(cup_auto, palm 컵 자세 + 팔 IK 표 pq_v7_palm, 학습 물리 real_torso). slosh10 73,000 에서 palm 으로 이어 학습 73k → 83k(…from73k_10k) → 94k(…from83k_11k). 측정 = measure_pq 4 시드 3,280 출발 · 레벨 0 은 cup_auto 7362908(발 반발 기준점 1.0) 뒤. 버튼 표 = 컵 네발 판(mode5_presets cupq). 원장 = aiws mjlab_g1_motion/experiments/261122_cup_prone_quad_getup.md (추가 36 ~ 39)."
+  - alias: v2
+    label: cupq_palm_87k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: logs/rsl_rl/g1_student/2026-12-01_01-25-08_m5e_qstart_ins1_pq7palm_efppo_d05_psi80_slosh10_rt_from83k_11k/keep_87000.pt
+    modes: [5]
+    summary: "palm 87,000 — DR 0(ζ 1) 95.5 % · 학습 DR 90.7 %"
+    watch: ["시뮬 전용"]
+    note: "네발 기립 EFPPO head(cup_auto, palm 컵 자세 + 팔 IK 표 pq_v7_palm, 학습 물리 real_torso). slosh10 73,000 에서 palm 으로 이어 학습 73k → 83k(…from73k_10k) → 94k(…from83k_11k). 측정 = measure_pq 4 시드 3,280 출발 · 레벨 0 은 cup_auto 7362908(발 반발 기준점 1.0) 뒤. 버튼 표 = 컵 네발 판(mode5_presets cupq). 원장 = aiws mjlab_g1_motion/experiments/261122_cup_prone_quad_getup.md (추가 36 ~ 39)."
+  - alias: v3
+    label: cupq_palm_87k5
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: logs/rsl_rl/g1_student/2026-12-01_01-25-08_m5e_qstart_ins1_pq7palm_efppo_d05_psi80_slosh10_rt_from83k_11k/keep_87500.pt
+    modes: [5]
+    summary: "palm 87,500 — DR 0(ζ 1) 94.8 % · 학습 DR 86.0 %"
+    watch: ["시뮬 전용"]
+    note: "네발 기립 EFPPO head(cup_auto, palm 컵 자세 + 팔 IK 표 pq_v7_palm, 학습 물리 real_torso). slosh10 73,000 에서 palm 으로 이어 학습 73k → 83k(…from73k_10k) → 94k(…from83k_11k). 측정 = measure_pq 4 시드 3,280 출발 · 레벨 0 은 cup_auto 7362908(발 반발 기준점 1.0) 뒤. 버튼 표 = 컵 네발 판(mode5_presets cupq). 원장 = aiws mjlab_g1_motion/experiments/261122_cup_prone_quad_getup.md (추가 36 ~ 39)."
+  - alias: v4
+    label: cupq_palm_93k5
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: logs/rsl_rl/g1_student/2026-12-01_01-25-08_m5e_qstart_ins1_pq7palm_efppo_d05_psi80_slosh10_rt_from83k_11k/keep_93500.pt
+    modes: [5]
+    summary: "palm 93,500 — DR 0(ζ 1) 92.1 % · 학습 DR 82.0 %"
+    watch: ["시뮬 전용"]
+    note: "네발 기립 EFPPO head(cup_auto, palm 컵 자세 + 팔 IK 표 pq_v7_palm, 학습 물리 real_torso). slosh10 73,000 에서 palm 으로 이어 학습 73k → 83k(…from73k_10k) → 94k(…from83k_11k). 측정 = measure_pq 4 시드 3,280 출발 · 레벨 0 은 cup_auto 7362908(발 반발 기준점 1.0) 뒤. 버튼 표 = 컵 네발 판(mode5_presets cupq). 원장 = aiws mjlab_g1_motion/experiments/261122_cup_prone_quad_getup.md (추가 36 ~ 39)."
