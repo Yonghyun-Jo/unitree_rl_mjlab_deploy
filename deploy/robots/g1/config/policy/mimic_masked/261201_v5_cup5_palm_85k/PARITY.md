@@ -1,9 +1,9 @@
 # 패리티 — `261201_v5_cup5_palm_85k`
 
-판정 **PASS** (PASS 39 · KNOWN 0 · WARN 1 · SKIP 2 · FAIL 0) · 2026-12-01T14:31:46 · check_slot_parity.py v1
+판정 **PASS** (PASS 39 · KNOWN 0 · WARN 1 · SKIP 2 · FAIL 0) · 2026-12-01T14:49:55 · check_slot_parity.py v1
 
 - 학습 원장(각 run 의 training_meta.json commit): base `82e5995` · mode5 `75d88cb`
-- 배포 (판정 당시): deploy repo `6677913` · ONNX md5 `e2bf9a451e0e` · deploy.yaml sha256 `4c2c9a8c6939`
+- 배포 (판정 당시): deploy repo `185557d` · ONNX md5 `e2bf9a451e0e` · deploy.yaml sha256 `4c2c9a8c6939`
 - 이 표가 유효한 조건: ONNX md5·deploy.yaml sha256 가 위와 같을 것 (policy_slot push · robot.sh verify 가 본다)
 
 | # | 항목 | 학습 (원장) | 배포 | 판정 | 비고 |
@@ -48,5 +48,5 @@
 | 4.3 | 사지 높이 칸을 켜는 모드 (학습 limb_z_live ↔ 배포 crawl 행) | limb_z_live 모드 [6] @82e5995 | crawl_cmd_live 행 [6] · 내놓는 기는 모드 [] | **PASS** |  |
 | 4.4 | GaitLut.h 배열 == 학습 gait_lut_data | gait_lut_data.py (V1=d94c7d9~1 · V2=워킹트리) | GaitLut.h GENERATED 구역 | **PASS** | gen_gait_lut_header --check: 표는 같다 (숫자 바이트 동일). |
 | 4.5 | IMU 보정 (projected_gravity 를 바꾼다) | 학습: 보정 없음 | config.yaml imu_cal pitch 0° roll 0° | **PASS** |  |
-| 4.6 | requires ⊆ 이 소스가 아는 기능 | deploy.yaml requires 13개 | DeployFeatures.h known() 19개 | **PASS** |  |
+| 4.6 | requires ⊆ 이 소스가 아는 기능 | deploy.yaml requires 13개 | DeployFeatures.h known() 18개 | **PASS** |  |
 | 4.7 | 추적 패리티 (sim2sim obs 덤프 vs 학습 함수) | - | - | **SKIP** | Tier B 미도입 |

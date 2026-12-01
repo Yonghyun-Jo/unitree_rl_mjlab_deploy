@@ -2,7 +2,7 @@
  "tool": "deploy/scripts/check_slot_parity.py",
  "tool_version": 1,
  "slot": "261201_v1_cupw_palm_116k",
- "checked_at": "2026-12-01T12:25:36",
+ "checked_at": "2026-12-01T14:49:55",
  "verdict": "PASS",
  "counts": {
   "PASS": 45,
@@ -13,13 +13,13 @@
   "deploy_yaml_sha256": "0ff9f89e144541ec268efb29aadc10712197f4141941cd7e1c926feda6767a05"
  },
  "context_sha256": {
-  "deploy/robots/g1/src/State_Mimic.cpp": "e7fd3d58c99488730a2a758143c89e68e91f6cbad15d598c8c7b51a5bc65e948",
+  "deploy/robots/g1/src/State_Mimic.cpp": "41a3bee5244abaef42bcc13dbf11fb6448fd677383e97b6bc7974c4f95b60412",
   "deploy/include/isaaclab/envs/mdp/observations/observations.h": "6b3fb08a75ef44600aa222ef131b66d4404968c0f2b0f9879bd091920a4ee5e5",
   "deploy/robots/g1/include/ModeTable.h": "fd3dfb19a7452836124c9b0ad7372fd00f493b30c33eac04a87ae69f427c0ff6",
-  "deploy/robots/g1/include/DeployFeatures.h": "3c0b69356a9ef3e1dc570371653284f48d842607c95c2f6265bbec3c23820877",
+  "deploy/robots/g1/include/DeployFeatures.h": "f29beafe9a5efd448c24e1901d3e25f250fedee3897a30d1c32e9c3b53f6d80d",
   "deploy/robots/g1/include/MaskedLocoController.h": "3e9e2fd4ec7c06ebbdf2df88edd35d07c9120ee3d6d0df2bffbaa43163a642be",
   "deploy/robots/g1/include/GaitLut.h": "617944f093d821f1d31c7886f7a12ccb577564465bb195f769196de11bf22c35",
-  "simulate/config.yaml": "b90cfa296772fecc992788f0089063d63207e42b362146944e39fa32df149b5d",
+  "simulate/config.yaml": "2990b4779256d5e2319bafe133de46a1ad987b39b334e3fd4583b14262003a18",
   "deploy/robots/g1/config/policy/parity_known.yaml": "a9d2f81a56873f644339a00bd3f852d6902af855ec6073ca983473dd9e246690"
  },
  "commits": {
@@ -27,9 +27,9 @@
   "mode1": "af0c92f13cf40bf812ab49011e1b471da975dcb4"
  },
  "mjlab": "/home/piene/mjlab1.4/mjlab_g1_cupauto_walk",
- "deploy_repo_head": "b7f42f7",
+ "deploy_repo_head": "185557d",
  "known_used": [],
- "elapsed_s": 5.0,
+ "elapsed_s": 0.16,
  "rows": [
   {
    "no": "1.1",
@@ -307,7 +307,7 @@
    "id": "act.joint_order",
    "item": "관절 순서",
    "train": "JOINT_ORDER 29 (left_hip_pitch_joint … right_wrist_yaw_joint)",
-   "deploy": "joint_ids_map 항등 · 장면 src/assets/robots/unitree_g1/xmls/zz_tmp_scene_mu04.xml",
+   "deploy": "joint_ids_map 항등 · 장면 src/assets/robots/unitree_g1/xmls/scene_g1.xml",
    "verdict": "PASS",
    "note": "실기 SDK 모터 순서 = 이 장면 순서라는 전제(유니트리 G1 29dof 정의)"
   },
@@ -487,7 +487,7 @@
    "id": "cfg.requires",
    "item": "requires ⊆ 이 소스가 아는 기능",
    "train": "deploy.yaml requires 12개",
-   "deploy": "DeployFeatures.h known() 19개",
+   "deploy": "DeployFeatures.h known() 18개",
    "verdict": "PASS",
    "note": ""
   },

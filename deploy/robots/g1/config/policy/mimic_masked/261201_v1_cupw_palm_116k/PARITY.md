@@ -1,9 +1,9 @@
 # 패리티 — `261201_v1_cupw_palm_116k`
 
-판정 **PASS** (PASS 45 · KNOWN 0 · WARN 0 · SKIP 2 · FAIL 0) · 2026-12-01T12:25:36 · check_slot_parity.py v1
+판정 **PASS** (PASS 45 · KNOWN 0 · WARN 0 · SKIP 2 · FAIL 0) · 2026-12-01T14:49:55 · check_slot_parity.py v1
 
 - 학습 원장(각 run 의 training_meta.json commit): base `313832b` · mode1 `af0c92f`
-- 배포 (판정 당시): deploy repo `b7f42f7` · ONNX md5 `a82b79a5fef6` · deploy.yaml sha256 `0ff9f89e1445`
+- 배포 (판정 당시): deploy repo `185557d` · ONNX md5 `a82b79a5fef6` · deploy.yaml sha256 `0ff9f89e1445`
 - 이 표가 유효한 조건: ONNX md5·deploy.yaml sha256 가 위와 같을 것 (policy_slot push · robot.sh verify 가 본다)
 
 | # | 항목 | 학습 (원장) | 배포 | 판정 | 비고 |
@@ -35,7 +35,7 @@
 | 2.17 | 합 = ONNX 입력 = META obs_dim | 계약 3009 | deploy 3009 · ONNX 3009 · META 3009 | **PASS** |  |
 | 2.18 | history 배치 | mjlab: 항마다 history(오래된→최신)를 펴서 항 순서로 잇는다 | use_gym_history 미설정 → term-major | **PASS** |  |
 | 2.19 | head 선택 mask 위치 (ONNX 그래프가 실제로 자르는 곳) | 그래프 Slice [1672:1680] | 배포 배치의 최신 mask = [-1337:-1329] | **PASS** |  |
-| 3.1 | 관절 순서 | JOINT_ORDER 29 (left_hip_pitch_joint … right_wrist_yaw_joint) | joint_ids_map 항등 · 장면 src/assets/robots/unitree_g1/xmls/zz_tmp_scene_mu04.xml | **PASS** | 실기 SDK 모터 순서 = 이 장면 순서라는 전제(유니트리 G1 29dof 정의) |
+| 3.1 | 관절 순서 | JOINT_ORDER 29 (left_hip_pitch_joint … right_wrist_yaw_joint) | joint_ids_map 항등 · 장면 src/assets/robots/unitree_g1/xmls/scene_g1.xml | **PASS** | 실기 SDK 모터 순서 = 이 장면 순서라는 전제(유니트리 G1 29dof 정의) |
 | 3.2 | 기본 자세 default_joint_pos | 29값 [-0.312, 0, 0, 0.669, -0.363, 0, …] | 29값 [-0.312, 0, 0, 0.669, -0.363, 0, …] | **PASS** | 최대 \|Δ\| 0.0e+00 (허용 1e-06) |
 | 3.3 | action offset | 29값 [-0.312, 0, 0, 0.669, -0.363, 0, …] | 29값 [-0.312, 0, 0, 0.669, -0.363, 0, …] | **PASS** | 최대 \|Δ\| 0.0e+00 (허용 1e-06) · 학습 use_default_offset=True |
 | 3.4 | action scale | 29값 [0.5475, 0.3507, 0.5475, 0.3507, 0.4386, 0.4386, …] | 29값 [0.5475, 0.3507, 0.5475, 0.3507, 0.4386, 0.4386, …] | **PASS** | 최대 상대오차 1.1e-04 (허용 0.001) |
@@ -53,5 +53,5 @@
 | 4.7 | mode1 발-z 생성 조건 (foot_z obs 의 값) | FOOT_GEN@af0c92f: source=lut cadence=1.15 settle_steps=100 min_swing=0.08 stand_deadzone=0 turn_k=0.3 walk_max=1.2 run_min=1.7 table=2 turn_asym=True settle_eff=0.15 settle_phase=0.07 | deploy gait: source=lut cadence=1.15 settle_steps=100 min_swing=0.08 stand_deadzone=0 turn_k=0.3 walk_max=1.2 run_min=1.7 table=2 turn_asym=True settle_eff=0.15 settle_phase=0.07 | **PASS** |  |
 | 4.8 | GaitLut.h 배열 == 학습 gait_lut_data | gait_lut_data.py (V1=d94c7d9~1 · V2=워킹트리) | GaitLut.h GENERATED 구역 | **PASS** | gen_gait_lut_header --check: 표는 같다 (숫자 바이트 동일). |
 | 4.9 | IMU 보정 (projected_gravity 를 바꾼다) | 학습: 보정 없음 | config.yaml imu_cal pitch 0° roll 0° | **PASS** |  |
-| 4.10 | requires ⊆ 이 소스가 아는 기능 | deploy.yaml requires 12개 | DeployFeatures.h known() 19개 | **PASS** |  |
+| 4.10 | requires ⊆ 이 소스가 아는 기능 | deploy.yaml requires 12개 | DeployFeatures.h known() 18개 | **PASS** |  |
 | 4.11 | 추적 패리티 (sim2sim obs 덤프 vs 학습 함수) | - | - | **SKIP** | Tier B 미도입 |
