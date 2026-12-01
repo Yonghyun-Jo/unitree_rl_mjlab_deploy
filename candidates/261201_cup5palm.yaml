@@ -1,0 +1,33 @@
+# 컵 들고 기립(skill5 = mode5) palm 컵 자세 후보 — 아케이드 cup(누움 K) 후보 꾸러미용(실기에서 갈아끼우며 시험). 12-01.
+# 사용자 12-01: «palm 수정 뒤 구조를 아케이드 시뮬 · 실기 세팅에 넣어줘, 기존 skill5(cup5_68k)는 빼줘 — 물컵을 그렇게 못 잡는다».
+# 컵 자세 = palm(손목 링크 (0.100, 0.058, 0.000) · 축 = 손바닥 면에 눕힘 + 손가락 직각), 학습 물리 real_torso. 버튼 표 = 컵 판(mode5_presets cup).
+# 🔴 이 정책은 눕지 않는다 — 실기 흐름 = 자세 skill 숫자 3 으로 눕힘 → K(교대, 드러누움 유지) → 컵 → G.
+# ACTIVE.yaml · config 기본 슬롯은 그대로(`--no-archive --no-commit` 로 슬롯만 만들고 ACTIVE · config 는 되돌림).
+day: 261201
+candidates:
+  - alias: v5
+    label: cup5_palm_85k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: logs/rsl_rl/g1_student/2026-11-30_14-51-56_m5e_qdguard_flatbank10_cuppalm_rt_from82k5_10k/keep_85000.pt
+    modes: [5]
+    summary: "컵 기립 palm 컵 자세 85,000 — 아케이드 handoff 두 마찰 무넘침 10/10 · 10/10"
+    watch: ["자세 skill(3)로 눕힌 뒤 K → 컵 → G 순서에서 기립 중 컵 흔들림", "컵을 손바닥에 눕혀 쥔 자세(palm)로 들고 일어서나", "일어선 뒤 4 s 컵 흔들림 · 오른 무릎 속도경고"]
+    note: "skill5 컵 기립 EFPPO head(cup_auto 9d19e70 · δ 0.25 · 위험 경계 넘침각의 80 % · qd_guard 종료 · 누움 은행 출발 100 %), palm 컵 자세 + real_torso 로 82,500 에서 이어 학습한 run m5e_qdguard_flatbank10_cuppalm_rt_from82k5_10k 의 85,000(보호 사본 keep_85000). 아케이드 handoff(배포 물리 · palm 장면 · 10 시드): μ 1.0 넘침 0/10(최고 ψ 41.8°) · μ 1.5 0/10(36.0°), 일어섬 10/10 · 10/10. 학습 시뮬 논문 도구(정책 스스로 눕기 도착 판만, 실기 경로 아님): DR 0 82.9 % · 학습 DR 59.8 %. 학습 중 qd_guard 종료 ≈ 전체 종료의 0.3 %. 약점: 아케이드 20 판뿐(넘침률 95 % 상한 ≈ 14 %) · 실기 경로 출발 큰 표본 시뮬 미측정 · 이웃 체크포인트(86k ~ 90k)는 아케이드에서 다 넘침. 기록 = aiws mjlab_g1_motion/experiments/261129_cup_armguard_collision.md §17-1 · §17-4 · §17-5."
+  - alias: v6
+    label: cup5_palm_84k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: logs/rsl_rl/g1_student/2026-11-30_14-51-56_m5e_qdguard_flatbank10_cuppalm_rt_from82k5_10k/keep_84000.pt
+    modes: [5]
+    summary: "컵 기립 palm 컵 자세 84,000 — 아케이드 handoff 두 마찰 무넘침 10/10 · 10/10 (85k 의 대안)"
+    watch: ["자세 skill(3)로 눕힌 뒤 K → 컵 → G 순서에서 기립 중 컵 흔들림", "85k 와 비교해 기립 중 컵 기울기", "일어선 뒤 4 s 컵 흔들림 · 오른 무릎 속도경고"]
+    note: "v5(85k) 와 같은 run 의 84,000(보호 사본 keep_84000). 아케이드 handoff(배포 물리 · palm 장면 · 10 시드): μ 1.0 넘침 0/10(최고 ψ 43.6°) · μ 1.5 0/10(44.0°), 일어섬 10/10 · 10/10. 학습 시뮬 논문 도구(정책 스스로 눕기 도착 판만): DR 0 87.4 % · 학습 DR 59.3 %. 85k 보다 아케이드 최고 ψ 가 경계(48.5°)에 2 ~ 8° 더 가깝다. 기록 = aiws mjlab_g1_motion/experiments/261129_cup_armguard_collision.md §17-1 · §17-5."
