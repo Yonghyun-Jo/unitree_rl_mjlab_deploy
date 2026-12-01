@@ -1,0 +1,61 @@
+# 컵 들고 걷기(skill1) palm 컵 자세 EFPPO 후보 — 아케이드 cup_walk 후보 꾸러미용(실기에서 갈아끼우며 시험). 12-01.
+# 컵 자세 = palm(손목 링크 (0.100, 0.058, 0.000) · 축 = 손바닥 면에 눕힘), 학습 물리 real_torso. 옛 자세(legacy) 정책은 261121_v1_cup_efppo_98k5.
+# 명령 줄(cmd_line: 다듬기 1 · 3 / wz 4 · 12 → raw → 15 틱 지연)을 쓴다 — 261121 슬롯과 같은 계약(obs 3009).
+day: 261201
+candidates:
+  - alias: v1
+    label: cupw_palm_116k
+    mjlab: ~/mjlab1.4/mjlab_g1_cupauto_walk
+    base: logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt
+    manifest: motions/g1_flow_specialists_c2.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      1: /home/piene/mjlab1.4/mjlab_g1_cupauto_walk/logs/_probe/walk_lit/261130/keep_palm/model_116000.pt
+    modes: [1]
+    min_swing: 0.08
+    summary: "컵 걷기 palm EFPPO 116,000 — 시뮬 20 s 무넘침 네 시드 99.51 % (9/1,842)"
+    watch: ["컵을 손바닥에 눕혀 쥔 자세(palm)로 들었나", "출발·정지에서 컵 흔들림", "2 m/s 이상에서 컵 흔들림"]
+    note: "skill1 컵 걷기 EFPPO(δ 1.0 · κ 47 · 위험 경계 0.8 · 리셋/순간이동 마스크 2 s), palm 컵 자세 + real_torso 로 98,497 에서 이어 학습한 116,000(run m1e_efppo_d10_k47_h08_rmask2_cuppalm_rt_from98k5_10k → from108k5_11k5, 체크포인트 = 보호 사본 keep_palm). 시뮬(학습 env · 배포 필터 · 킥 없음 · 리셋/순간이동 뒤 4 s 제외) 20 s 무넘침 네 시드 99.51 % (9/1,842). 외란 시험은 아직 안 잼. 기록 = aiws mjlab_g1_motion/experiments/261028_cup_walk_autoresearch_log.md 12-01."
+  - alias: v2
+    label: cupw_palm_111k
+    mjlab: ~/mjlab1.4/mjlab_g1_cupauto_walk
+    base: logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt
+    manifest: motions/g1_flow_specialists_c2.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      1: /home/piene/mjlab1.4/mjlab_g1_cupauto_walk/logs/_probe/walk_lit/261130/keep_palm/model_111000.pt
+    modes: [1]
+    min_swing: 0.08
+    summary: "컵 걷기 palm EFPPO 111,000 — 시뮬 20 s 무넘침 세 시드 99.35 % (9/1,379)"
+    watch: ["컵을 손바닥에 눕혀 쥔 자세(palm)로 들었나", "출발·정지에서 컵 흔들림", "2 m/s 이상에서 컵 흔들림"]
+    note: "skill1 컵 걷기 EFPPO(δ 1.0 · κ 47 · 위험 경계 0.8 · 리셋/순간이동 마스크 2 s), palm 컵 자세 + real_torso 로 98,497 에서 이어 학습한 111,000(run m1e_efppo_d10_k47_h08_rmask2_cuppalm_rt_from98k5_10k → from108k5_11k5, 체크포인트 = 보호 사본 keep_palm). 시뮬(학습 env · 배포 필터 · 킥 없음 · 리셋/순간이동 뒤 4 s 제외) 20 s 무넘침 세 시드 99.35 % (9/1,379). 외란 시험은 아직 안 잼. 기록 = aiws mjlab_g1_motion/experiments/261028_cup_walk_autoresearch_log.md 12-01."
+  - alias: v3
+    label: cupw_palm_117k
+    mjlab: ~/mjlab1.4/mjlab_g1_cupauto_walk
+    base: logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt
+    manifest: motions/g1_flow_specialists_c2.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      1: /home/piene/mjlab1.4/mjlab_g1_cupauto_walk/logs/_probe/walk_lit/261130/keep_palm/model_117000.pt
+    modes: [1]
+    min_swing: 0.08
+    summary: "컵 걷기 palm EFPPO 117,000 — 시뮬 20 s 무넘침 세 시드 99.27 % (10/1,370)"
+    watch: ["컵을 손바닥에 눕혀 쥔 자세(palm)로 들었나", "출발·정지에서 컵 흔들림", "2 m/s 이상에서 컵 흔들림"]
+    note: "skill1 컵 걷기 EFPPO(δ 1.0 · κ 47 · 위험 경계 0.8 · 리셋/순간이동 마스크 2 s), palm 컵 자세 + real_torso 로 98,497 에서 이어 학습한 117,000(run m1e_efppo_d10_k47_h08_rmask2_cuppalm_rt_from98k5_10k → from108k5_11k5, 체크포인트 = 보호 사본 keep_palm). 시뮬(학습 env · 배포 필터 · 킥 없음 · 리셋/순간이동 뒤 4 s 제외) 20 s 무넘침 세 시드 99.27 % (10/1,370). 외란 시험은 아직 안 잼. 기록 = aiws mjlab_g1_motion/experiments/261028_cup_walk_autoresearch_log.md 12-01."
+  - alias: v4
+    label: cupw_palm_118k
+    mjlab: ~/mjlab1.4/mjlab_g1_cupauto_walk
+    base: logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt
+    manifest: motions/g1_flow_specialists_c2.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      1: /home/piene/mjlab1.4/mjlab_g1_cupauto_walk/logs/_probe/walk_lit/261130/keep_palm/model_118000.pt
+    modes: [1]
+    min_swing: 0.08
+    summary: "컵 걷기 palm EFPPO 118,000 — 시뮬 20 s 무넘침 세 시드 99.27 % (10/1,372)"
+    watch: ["컵을 손바닥에 눕혀 쥔 자세(palm)로 들었나", "출발·정지에서 컵 흔들림", "2 m/s 이상에서 컵 흔들림"]
+    note: "skill1 컵 걷기 EFPPO(δ 1.0 · κ 47 · 위험 경계 0.8 · 리셋/순간이동 마스크 2 s), palm 컵 자세 + real_torso 로 98,497 에서 이어 학습한 118,000(run m1e_efppo_d10_k47_h08_rmask2_cuppalm_rt_from98k5_10k → from108k5_11k5, 체크포인트 = 보호 사본 keep_palm). 시뮬(학습 env · 배포 필터 · 킥 없음 · 리셋/순간이동 뒤 4 s 제외) 20 s 무넘침 세 시드 99.27 % (10/1,372). 외란 시험은 아직 안 잼. 기록 = aiws mjlab_g1_motion/experiments/261028_cup_walk_autoresearch_log.md 12-01."
