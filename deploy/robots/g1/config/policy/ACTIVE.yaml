@@ -2,9 +2,9 @@
 #   ./tools/run_g1_with_gui.sh eth0 --policy v1
 # 🔴 기록(trial 마커·Streamlit)에는 **별칭이 아니라 실제 슬롯 이름**이 남는다 —
 #    v1 은 날마다 다른 것을 가리키므로 별칭으로 기록하면 나중에 못 읽는다.
-day: 261128
-v1: 261122_v1_cup5_efppo_77k
-v2: 261121_v1_cup_efppo_98k5
+day: 261201
+v1: 261201_v5_cup5_palm_85k
+v2: 261201_v1_cupw_palm_116k
 v3: 261114_v1_crouch_roll06_60k
 v4: 261109_v1_groundvar_32k5
-v5: 261128_v5_cup5_efppo_rep2_68k
+v5: 261201_v6_cup5_palm_84k
