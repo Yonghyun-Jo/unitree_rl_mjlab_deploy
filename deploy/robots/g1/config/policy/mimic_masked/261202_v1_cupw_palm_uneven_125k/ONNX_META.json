@@ -1,0 +1,88 @@
+{
+  "exported_at": "2026-12-02",
+  "slot": "261202_v1_cupw_palm_uneven_125k",
+  "trial": "v1",
+  "trial_day": "2026-12-02",
+  "summary": "컵 걷기 palm + 울퉁불퉁 바닥 학습 125,000 — 지형 위 20 s 무넘침 94.17 % (54/926, 시드 2)",
+  "watch": [
+    "컵을 손바닥에 눕혀 쥔 자세(palm)로 들었나",
+    "평지 학습 후보(cupw_palm_116k)와 비교: 실제 바닥에서 컵 흔들림 · 발 디딤",
+    "출발·정지에서 컵 흔들림"
+  ],
+  "note": "skill1 컵 걷기 EFPPO(δ 1.0 · κ 47 · 위험 경계 0.8 · 리셋/순간이동 마스크 2 s), palm 컵 자세 + real_torso. 평지 학습 116,000 에서 --terrain(1 cm 요철 · 10 cm 칸)으로 이어 학습한 125,000(run m1e_efppo_d10_k47_h08_rmask2_cuppalm_rt_terrain_buf4k_from116k_10k, 체크포인트 = 보호 사본 keep_terrain). 시뮬(학습 env · 지형 위 · 배포 필터 · 킥 없음 · 리셋/순간이동 뒤 4 s 제외) 20 s 무넘침 94.17 %, 넘어짐이 낀 창 4.3 %. 기록 = aiws mjlab_g1_motion/experiments/261028_cup_walk_autoresearch_log.md 12-02.",
+  "staged_by": "deploy/scripts/stage_candidates.py",
+  "requires": [
+    "obs_contract",
+    "gait_mode_table",
+    "ref_foot_height_ref",
+    "gait_settle",
+    "gait_min_swing",
+    "safety_per_joint",
+    "mode_table",
+    "obs_contract_v2",
+    "mode5_driver",
+    "ground_safety",
+    "limb_z_obs",
+    "cmd_line"
+  ],
+  "sampling_steps": "6",
+  "actor_hidden_dims": "[1024, 1024, 1024, 512]",
+  "obs_dim": "3009",
+  "obs_contract_version": "2",
+  "obs_contract": "base_ang_vel:3:10,projected_gravity:3:10,command:58:10,motion_root_ori_b:6:10,joint_pos:29:10,joint_vel:29:10,actions:29:10,base_vel:3:10,mask:8:10,foot_z:2:10,limb_z:4:10,mode5_cmd:53:10,preview_on:1:1,preview_k1:35:1,preview:700:1,cmd_preview:3:1",
+  "flow_base_checkpoint": "logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt",
+  "mode1_ckpt": "/home/piene/mjlab1.4/mjlab_g1_cupauto_walk/logs/_probe/walk_lit/261130/keep_terrain/model_125000.pt",
+  "mode1_run": "keep_terrain",
+  "mode1_launch_commit": "5113c24ecc3e0cf836e2b179d64c4f0d95bc90ba",
+  "mode1_launch_commit_inferred": false,
+  "mode2_ckpt": "none",
+  "mode3_ckpt": "none",
+  "manifest": "motions/g1_flow_specialists_c2.yaml",
+  "deploy_min_swing": 0.08,
+  "gait_parity": {
+    "근거": "체크포인트 run 의 training_meta.json commit 에서 stage4_mode1_env_cfg.FOOT_GEN 을 읽어 대조",
+    "train_FOOT_GEN": {
+      "cadence_scale": 1.15,
+      "settle_eff": 0.15,
+      "settle_phase": 0.07,
+      "turn_k": 0.3,
+      "stance_z": 0.066,
+      "settle_steps": {
+        "1": 100.0
+      },
+      "min_swing": {
+        "1": 0.08
+      }
+    },
+    "min_swing": "학습 FOOT_GEN.min_swing[1] = 0.08 -> 동일 (train ≡ deploy)"
+  },
+  "verify": {
+    "onnx_vs_torch": "max|Δ| = 2.861e-06 (tol 0.0001) OK · modes 1",
+    "graph": "그래프 검증 OK — GEMM 45 = enc 4 + motion 2 + actor 5×6 + heads 9",
+    "obs_contract_sum": "obs 계약 16항 합=3009 == obs 3009  OK",
+    "mask_slice": "mask slice (1672, 1680) == env.command_mask()  OK",
+    "heads_pairing": [
+      "head mode1: base 짝 OK — 정책 쪽 비트 동일, critic 만 다른 판 (keep_139499_criticlimb_cup.pt) · cmd_mode 1 (keep_terrain)"
+    ],
+    "onnx_md5": "e1c211b2bb88d5018bb4f291f27176d8",
+    "sim2sim_walk": "미실행 — 사용자가 확인",
+    "real_robot": "미실행"
+  },
+  "export_cmd": "cd /home/piene/mjlab1.4/mjlab_g1_cupauto_walk && /home/piene/.local/bin/uv run --no-sync --with onnxruntime==1.22.0 python -m mjlab_g1_motion.scripts.tools.export_multihead_onnx --flow-base-checkpoint logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt --manifest motions/g1_flow_specialists_c2.yaml --head 1=/home/piene/mjlab1.4/mjlab_g1_cupauto_walk/logs/_probe/walk_lit/261130/keep_terrain/model_125000.pt --sampling-steps 6 --out exported/261202_v1_cupw_palm_uneven_125k/policy.onnx",
+  "deployed": {
+    "status": "pending — stage_candidates --robot 또는 policy_slot push"
+  },
+  "export_commit": {
+    "head": "5113c24ecc3e0cf836e2b179d64c4f0d95bc90ba",
+    "dirty": [],
+    "at": "2026-12-02T07:35:03"
+  },
+  "heads": {
+    "1": "/home/piene/mjlab1.4/mjlab_g1_cupauto_walk/logs/_probe/walk_lit/261130/keep_terrain/model_125000.pt"
+  },
+  "modes": [
+    1
+  ],
+  "mjlab_ws": "/home/piene/mjlab1.4/mjlab_g1_cupauto_walk",
+  "clips": 0
+}
