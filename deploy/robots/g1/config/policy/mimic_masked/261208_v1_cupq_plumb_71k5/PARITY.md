@@ -1,9 +1,9 @@
 # 패리티 — `261208_v1_cupq_plumb_71k5`
 
-판정 **PASS** (PASS 39 · KNOWN 0 · WARN 1 · SKIP 2 · FAIL 0) · 2026-12-08T13:29:24 · check_slot_parity.py v1
+판정 **PASS** (PASS 39 · KNOWN 0 · WARN 1 · SKIP 2 · FAIL 0) · 2026-12-08T14:13:25 · check_slot_parity.py v1
 
 - 학습 원장(각 run 의 training_meta.json commit): base `82e5995` · mode5 `0317b7e`
-- 배포 (판정 당시): deploy repo `4b20a84` · ONNX md5 `0c95888a4872` · deploy.yaml sha256 `9c7a217cde99`
+- 배포 (판정 당시): deploy repo `34fa379` · ONNX md5 `0c95888a4872` · deploy.yaml sha256 `ee1e8ee86fe4`
 - 이 표가 유효한 조건: ONNX md5·deploy.yaml sha256 가 위와 같을 것 (policy_slot push · robot.sh verify 가 본다)
 
 | # | 항목 | 학습 (원장) | 배포 | 판정 | 비고 |
@@ -44,9 +44,9 @@
 | 3.8 | action clip (배포 전용 기계한계) | 학습 clip 없음 (EnvelopeJointPositionActionCfg) | 29쌍 · 기본자세 포함 예 · safety pos_min/max 와 같다 | **PASS** |  |
 | 3.9 | last_action = 정책 raw 출력 | mjlab last_action → raw_action | observations.h last_action → action_manager->action() | **PASS** |  |
 | 4.1 | 모드 → mask 비트 | mask 8칸 (계약 v2) | - | **SKIP** | 계약 v2 mode_mask 대조는 gen_mode_table_header --check 몫 |
-| 4.2 | mode5 버튼 표 (deploy.yaml mode5_presets) | mode5_cmd_dir mode5_cmd_graphC_cupR_qstart → cup · 학습 @0317b7e | cupq (Mode5PresetsCupQ.h @39168a975208) | **PASS** |  |
+| 4.2 | mode5 버튼 표 (deploy.yaml mode5_presets) | mode5_cmd_dir mode5_cmd_graphC_cupR_qstart → cup · 학습 @0317b7e | cupq125 (Mode5PresetsCupQ125.h @39168a975208) | **PASS** | x 대기 t_goal 상한 1.25 — 논문 측정(measure_pq_efz 대기 t_goal ≤ 1.25)과 같은 조건 · 학습 네발 유지 행은 3.0 |
 | 4.3 | 사지 높이 칸을 켜는 모드 (학습 limb_z_live ↔ 배포 crawl 행) | limb_z_live 모드 [6] @82e5995 | crawl_cmd_live 행 [6] · 내놓는 기는 모드 [] | **PASS** |  |
 | 4.4 | GaitLut.h 배열 == 학습 gait_lut_data | gait_lut_data.py (V1=d94c7d9~1 · V2=워킹트리) | GaitLut.h GENERATED 구역 | **PASS** | gen_gait_lut_header --check: 표는 같다 (숫자 바이트 동일). |
 | 4.5 | IMU 보정 (projected_gravity 를 바꾼다) | 학습: 보정 없음 | config.yaml imu_cal pitch 0° roll 0° | **PASS** |  |
-| 4.6 | requires ⊆ 이 소스가 아는 기능 | deploy.yaml requires 13개 | DeployFeatures.h known() 19개 | **PASS** |  |
+| 4.6 | requires ⊆ 이 소스가 아는 기능 | deploy.yaml requires 13개 | DeployFeatures.h known() 20개 | **PASS** |  |
 | 4.7 | 추적 패리티 (sim2sim obs 덤프 vs 학습 함수) | - | - | **SKIP** | Tier B 미도입 |
