@@ -58,6 +58,9 @@ inline const std::vector<std::string>& known()
         // 2026-11-29: mode5_presets: cupq — 컵 네발 판(Mode5PresetsCupQ.h: 컵 판 + 네발 기기 x 행 = 학습 네발 유지 z_mask 0 ·
         //   유지 상한 없음). 컵 네발 기립 head(네발 출발 학습)의 슬롯이 요구한다. 옛 바이너리는 기본 표로 조용히 돈다.
         "mode5_presets_cupq",
+        // 2026-12-08: mode5_presets: cupq125 — 컵 네발 판 + x 유지 t_goal 상한 1.25(Mode5PresetsCupQ125.h, 논문 측정 대기 조건).
+        //   PLUMB 71,498 이 t_goal 3.0 으로 2 s 넘게 기다리면 G 없이 일어선다. 옛 바이너리는 기본 표로 조용히 돈다.
+        "mode5_presets_cupq125",
         // 넘어짐·qd_warn 을 표의 안전 등급으로 가른다(SafetyPolicy.h). 2026-09-22. GroundCapable 모드의
         //   넘어짐 판정 관문: 클립 재생 = 클립 현재 프레임 골반 기울기 < 57.3° (이력 안 봄) · mode5 = «명령 직립 ∧
         //   최근 1 s 에 섰음(z_fk ≥ 0.65 ∧ 기울기 < 57.3°)» · 명령에 자세가 없는 모드 = 판정 안 함.

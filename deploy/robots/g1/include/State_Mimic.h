@@ -59,6 +59,7 @@ private:
     // 담고 enter() 가 g_m5 를 그 표로 다시 만든다. false = 기본 판(종전).
     bool m5_cup_ = false;
     bool m5_cupq_ = false;   // 슬롯 mode5_presets: cupq — 컵 네발 판(Mode5PresetsCupQ.h, 2026-11-29)
+    bool m5_cupq125_ = false;   // 슬롯 mode5_presets: cupq125 — 컵 네발 판 + x 대기 t_goal 1.25(Mode5PresetsCupQ125.h, 2026-12-08)
     // 이 슬롯의 deploy.yaml 이 클립 미리보기 항(motion_preview_on/_k1/motion_preview)을 선언했나.
     // 같은 이유로 생성자가 담고 enter() 가 건다. false(계약 v1)면 미리보기를 계산·요구하지 않는다.
     bool obs_has_preview_ = false;

@@ -17,6 +17,11 @@ torch 와 mjlab_g1_motion 을 import 하므로 mjlab 의 uv 환경에서 돈다:
 그 트리의 uv 환경에서 돌린다 → include/Mode5PresetsCup.h(m5::PRESETS_CUP) · tests/golden_mode5_driver_cup.inc.
 슬롯 deploy.yaml 의 `mode5_presets: cup` 이 이 표를 고른다. 기본 판 셋은 건드리지 않는다.
   ~/.local/bin/uv run --project ~/mjlab1.4/mjlab_g1_cupauto --no-sync python deploy/scripts/gen_mode5_presets_header.py --variant cup --write
+
+컵 네발 판 · 대기 1.25(--variant cupq125, 2026-12-08): 컵 네발 판(cupq)과 같고 x 행 유지 t_goal 상한만 1.25 —
+논문 측정(measure_pq_efz, 대기 t_goal ≤ 1.25)과 같은 조건. PLUMB 71,498 이 t_goal 3.0 으로 2 s 넘게 기다리면 G 없이 일어선다
+(학습 sim 7 s 대기: 3.0 → 버튼 직전 > 0.5 m 57 %, 1.25 → 2 %). 슬롯 `mode5_presets: cupq125` 가 고른다. 같은 환경에서:
+  ~/.local/bin/uv run --project ~/mjlab1.4/mjlab_g1_cupauto --no-sync python deploy/scripts/gen_mode5_presets_header.py --variant cupq125 --write
 """
 from __future__ import annotations
 
@@ -43,8 +48,10 @@ GOLDEN = G1 / "tests/golden_mode5_driver.inc"
 HEADER_CUP = G1 / "include/Mode5PresetsCup.h"
 GOLDEN_CUP = G1 / "tests/golden_mode5_driver_cup.inc"
 HEADER_CUPQ = G1 / "include/Mode5PresetsCupQ.h"
-VARIANTS = ("default", "cup", "cupq")
+HEADER_CUPQ125 = G1 / "include/Mode5PresetsCupQ125.h"
+VARIANTS = ("default", "cup", "cupq", "cupq125")
 CUPQ_KEY = "x"   # 컵 네발 판이 바꾸는 행 = 네발 기기 버튼
+CUPQ125_HOLD_T = 1.25   # 컵 네발 판 · 대기 1.25 의 x 유지 t_goal 상한 = 논문 측정 measure_pq_efz T_GOAL_CAP(누움 버튼 유지 상한과 같은 값)
 PROVENANCE_TAG = "mode5_presets.py @ "     # 생성 파일 셋의 출처 줄이 전부 이 문자열을 품는다 — --check 가 그 줄만 빼고 대조
 RESERVED = set("wasdqe pvfm[]")                # 조작 키 (State_Mimic g_poll_inputs · FSM keyboard_transitions)
 
@@ -152,7 +159,7 @@ def check_variant(variant: str) -> None:
     is_cup = hasattr(MP, "_forbid_cup_arm")
     if variant == "default" and is_cup:
         sys.exit("이 uv 환경의 mode5_presets.py 는 컵 판이다(_forbid_cup_arm) — 기본 판을 덮지 않는다. --variant cup 으로")
-    if variant in ("cup", "cupq"):
+    if variant in ("cup", "cupq", "cupq125"):
         if not is_cup or not hasattr(mode_spec, "CUP_ARM_FORBIDDEN_SITES"):
             sys.exit("--variant cup 인데 이 uv 환경의 mode5_presets.py 가 컵 판이 아니다(cup_safety 트리 환경으로 돌릴 것)")
         bad = set(mode_spec.CUP_ARM_FORBIDDEN_SITES)
@@ -187,7 +194,7 @@ def build(variant: str = "default") -> dict[pathlib.Path, str]:
     dt, tol, hold_s = driver_defaults()
     SL = mode_spec.MODE5_SLOTS
     commit = provenance()
-    ix = next((i for i, k in keys.items() if k == CUPQ_KEY), None) if variant == "cupq" else None
+    ix = next((i for i, k in keys.items() if k == CUPQ_KEY), None) if variant in ("cupq", "cupq125") else None
     rows = []
     for i, p in enumerate(MP.PRESETS):
         cmd = MP.build_cmd(p, z_mask=0.0).numpy()
@@ -197,7 +204,7 @@ def build(variant: str = "default") -> dict[pathlib.Path, str]:
         hs = float(p.hold_z_mask_s) if p.hold_z_mask_s is not None else -1.0
         ht = float(p.hold_t_goal_max) if p.hold_t_goal_max is not None else -1.0
         if i == ix:   # 컵 네발 판: 학습 네발 유지 = z_mask 0 · t_goal 3.0 포화(상한 없음) — quad_hold_evidence 가 검산
-            tz, hz, hs, ht = 0.0, 0.0, -1.0, -1.0
+            tz, hz, hs, ht = 0.0, 0.0, -1.0, (CUPQ125_HOLD_T if variant == "cupq125" else -1.0)
         rows.append(f'  {{"{p.name}", {key}, {p.z!r}, {f32(tz)}, '
                     f'{f32(hz)}, '
                     f'{hs!r}, '
@@ -269,6 +276,8 @@ PRESETS = [  # (index, name, key, n)
     if variant == "cupq":   # 파이썬 GoalDriver 에 press_hold 가 없어 골든은 없다 — 시험 = test_mode5_driver.cpp 절 5
         train_root = pathlib.Path(MP.__file__).resolve().parents[2]
         return {HEADER_CUPQ: cupq_header(commit, enter, rows, tol, hold_s, quad_hold_evidence(train_root))}
+    if variant == "cupq125":   # 같은 이유로 골든 없음 — 시험 = test_mode5_driver.cpp 절 6
+        return {HEADER_CUPQ125: cupq125_header(commit, enter, rows)}
     res = run_python(scenarios(), dt)
     lines = []
     for r in res:
@@ -435,6 +444,49 @@ static_assert(cupq_detail::same_as_cup_except_x(), "컵 네발 판이 x 행의 �
 """
 
 
+def cupq125_header(commit: str, enter: int, rows: list[str]) -> str:
+    """컵 네발 판 · 대기 1.25 = 컵 네발 판(PRESETS_CUPQ)과 같고 x 행 hold_t_goal_max 만 CUPQ125_HOLD_T. 컵 네발 판에 묶는다."""
+    return f"""#pragma once
+// Mode5PresetsCupQ125.h — 🔴 생성 파일. 손으로 고치지 않는다.  deploy/scripts/gen_mode5_presets_header.py --variant cupq125 --write
+//   학습 사실: mjlab_g1_motion/mode5_presets.py @ {commit} (컵 네발 판 + x 유지 t_goal 상한 {CUPQ125_HOLD_T!r})
+//   배포 사실: deploy/robots/g1/config/mode5_keys.yaml
+// 슬롯 deploy.yaml 의 `mode5_presets: cupq125` 가 이 표를 고른다(Mode5Driver(dt, &m5::PRESETS_CUPQ125)) — 2026-12-08.
+// 컵 네발 판(Mode5PresetsCupQ.h)과 다른 것 = x 행 hold_t_goal_max −1 → {CUPQ125_HOLD_T!r} 하나(press_hold 의 t = 3.0 을 이 값에서 멈춘다).
+// 왜: 논문 측정(measure_pq_efz)은 대기 t_goal ≤ {CUPQ125_HOLD_T!r} 로 잰다. PLUMB 71,498(efppo_z)은 t_goal 3.0 으로 2 s 넘게 기다리면
+//   G 없이 반쯤 일어선다(학습 sim 7 s 대기 버튼 직전 > 0.5 m: 3.0 → 57 % · {CUPQ125_HOLD_T!r} → 2 %, 2B g1_ctrl K + 2.2 s 에 골반 0.64 m).
+#include "Mode5PresetsCupQ.h"
+
+namespace m5 {{
+
+static_assert(N_PRESETS == {len(MP.PRESETS)} && ENTER_PRESET == {enter}, "컵 네발 판 · 대기 1.25 와 기본 판의 자세 수 · 진입 자세가 다르다");
+
+inline constexpr std::array<Preset, N_PRESETS> PRESETS_CUPQ125 = {{{{
+{chr(10).join(rows)}
+}}}};
+
+namespace cupq125_detail {{
+// x 행 hold_t_goal_max 를 뺀 모든 값이 컵 네발 판과 같다
+constexpr bool same_as_cupq_except_x_hold_t() {{
+  for (int i = 0; i < N_PRESETS; ++i) {{
+    const Preset &a = PRESETS_CUPQ125[i], &b = PRESETS_CUPQ[i];
+    if (a.key != b.key || !cup_detail::streq(a.name, b.name) || a.z != b.z || a.transit_z_mask != b.transit_z_mask ||
+        a.hold_z_mask != b.hold_z_mask || a.hold_z_mask_s != b.hold_z_mask_s || a.n != b.n)
+      return false;
+    for (int k = 0; k < 3; ++k)
+      if (a.g_pelvis_unit[k] != b.g_pelvis_unit[k]) return false;
+    for (int k = 0; k < CMD_DIM; ++k)
+      if (a.cmd[k] != b.cmd[k]) return false;
+    if (a.key == '{CUPQ_KEY}' ? a.hold_t_goal_max != {CUPQ125_HOLD_T!r} : a.hold_t_goal_max != b.hold_t_goal_max) return false;
+  }}
+  return true;
+}}
+}}  // namespace cupq125_detail
+static_assert(cupq125_detail::same_as_cupq_except_x_hold_t(), "컵 네발 판 · 대기 1.25 가 x 유지 상한 밖에서 컵 네발 판과 다르다");
+
+}}  // namespace m5
+"""
+
+
 def cup_golden(commit: str, dt: float, lines: list[str], n: int) -> str:
     return f"""// 🔴 생성 파일. deploy/scripts/gen_mode5_presets_header.py --variant cup --write
 //   파이썬 mode5_presets.py @ {commit} (컵 판) 의 GoalDriver 를 그대로 돌린 출력열 (dt={dt!r}).
@@ -456,7 +508,8 @@ def main() -> None:
     g = ap.add_mutually_exclusive_group(required=True)
     g.add_argument("--check", action="store_true"); g.add_argument("--write", action="store_true")
     ap.add_argument("--variant", choices=VARIANTS, default="default",
-                    help="default = Mode5Presets.h 셋 · cup = Mode5PresetsCup.h + 컵 골든 · cupq = Mode5PresetsCupQ.h(컵 네발, cup_safety 트리 환경에서)")
+                    help="default = Mode5Presets.h 셋 · cup = Mode5PresetsCup.h + 컵 골든 · cupq = Mode5PresetsCupQ.h(컵 네발, cup_safety 트리 환경에서) · "
+                         "cupq125 = Mode5PresetsCupQ125.h(컵 네발 + x 대기 t_goal 1.25, 같은 환경)")
     a = ap.parse_args()
     out = build(a.variant)
     if a.write:

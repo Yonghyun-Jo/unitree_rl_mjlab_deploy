@@ -55,6 +55,30 @@ def test_cup_unchanged():
     assert v == C.V_PASS, note
 
 
+def test_cupq125_without_requires_fails():
+    v, note = verdict(TA_Q, {"mode5_presets": "cupq125", "requires": ["mode5_presets_cupq"]})
+    assert v == C.V_FAIL and "mode5_presets_cupq125" in note, note
+
+
+def test_cupq125_with_requires_ok():
+    x_row = '  {"네발 기기", \'x\', 0.42, 0.0f, 0.0f, -1.0, 1.25, {{0.90228653f, 0.0f, -0.431136906f}}, {{0.0f}}, 17},\n'
+    rows = C.mode5_presets_rows("/x", TA_Q, "abc1234", {"mode5_presets": "cupq125", "requires": ["mode5_presets_cupq125"]},
+                                read=lambda path: hdr(path) + (x_row if path.endswith("CupQ125.h") else ""), git=lambda *a: R())
+    v, note = rows[0][4], rows[0][5]
+    assert v == C.V_PASS and "상한 1.25" in note, note
+
+
+def test_cupq125_needs_quad_start_head():
+    v, note = verdict(TA_SUP, {"mode5_presets": "cupq125", "requires": ["mode5_presets_cupq125"]})
+    assert v == C.V_FAIL, note
+
+
+def test_cupq125_start_rows_sha_must_match():
+    ta = dict(TA_Q, mode5_start_hold_rows_sha256="0123456789ab" + "0" * 52)
+    v, note = verdict(ta, {"mode5_presets": "cupq125", "requires": ["mode5_presets_cupq125"]})
+    assert v == C.V_FAIL, note
+
+
 if __name__ == "__main__":
     bad = 0
     for name, fn in sorted(globals().items()):
