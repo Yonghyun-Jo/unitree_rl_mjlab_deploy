@@ -1,0 +1,20 @@
+# 컵 네발 기립 PLUMB 71,498(논문 표 IV 네발 행) — 아케이드 · g1_ctrl sim2sim 비교용, 그 뒤 실기 후보. 12-08 사용자 «simtosim 비교하고 실기까지 하는 구조».
+# 비교 대조 = 261201_v2_cupq_palm_87k(지금 아케이드 cup_quad 기본). 이 파일은 PLUMB 하나만 들인다.
+# head = z 3 을 residual_actor.0 bias 로 접은 사본(efppo_z 는 ONNX 경로가 없어서). 원본은 읽기만 했다.
+#   원본 ~/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-08_00-07-33_m5ez_quad_lvl35_k6_z0-8_from61k5_10k/model_71498.pt (md5 6544c053…)
+#   접기 도구 ~/mjlab1.4/_cup_demo/efz_fold/fold_z.py (첫 층 검산 최대 차 4.8e-7 · ef_z_input 없음 = z 를 그대로 입력, 상수로 접어도 된다)
+day: 261208
+candidates:
+  - alias: v1
+    label: cupq_plumb_71k5
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: /home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-08_00-07-33_m5ez_quad_lvl35_k6_z0-8_from61k5_10k_z3/model_71498.pt
+    modes: [5]
+    summary: "PLUMB 71,498(z 3 접음) — 학습 DR 97.6 % · DR 없음 99.6 % 무넘침, 기립 99.0 %"
+    watch: ["시뮬 전용", "기기 C 흐름에서 땅 짚은 오른팔을 드는가(학습은 팔 든 네발 출발)", "palm 87k 보다 ψ · 컵 기울기가 작은가"]
+    note: "논문 PLUMB 네발 기립(원형 EFPPO + 수평 35°, cup_auto efppo_z). 계보 P → P2 59,000 → palm 보상만 61,499 → PLUMB 71,498(run 의 마지막 저장). 학습 컵 자세 palm · 충돌 real_torso. 배포는 z 3 고정(논문 시험과 같음). 측정 = measure_pq_efz 시드 0 ~ 3 · 3,280 출발 · 기립 99.0 % · 무넘침 97.6 % ± 0.3(학습 DR, 밀기 뺌) · DR 없음 99.6 % · 컵 기울기 최대 중앙 10.7°. 버튼 표 = 컵 네발 판(mode5_presets cupq, 배치 뒤 deploy.yaml 에 넣고 패리티 다시). 원장 = aiws mjlab_g1_motion/experiments/261122_cup_prone_quad_getup.md 추가 44 · 45 · 원고 RAL_cup_safety 4e3cc39."
