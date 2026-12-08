@@ -1100,8 +1100,8 @@ State_Mimic::State_Mimic(int state_mode, std::string state_string)
     if (dcfg["mode5_presets"]) {
         std::string v;
         try { v = dcfg["mode5_presets"].as<std::string>(); } catch (const std::exception&) { v = "?"; }
-        if (v != "cup" && v != "cupq" && v != "default") {
-            spdlog::critical("[m5] 슬롯 '{}' 의 deploy.yaml mode5_presets: '{}' 는 모르는 값 — default · cup · cupq 중 하나", slot_name, v);
+        if (v != "cup" && v != "cupq" && v != "cupq125" && v != "default") {
+            spdlog::critical("[m5] 슬롯 '{}' 의 deploy.yaml mode5_presets: '{}' 는 모르는 값 — default · cup · cupq · cupq125 중 하나", slot_name, v);
             die_startup();
         }
         bool req = false;
@@ -1114,12 +1114,16 @@ State_Mimic::State_Mimic(int state_mode, std::string state_string)
         }
         m5_cup_ = (v == "cup");
         m5_cupq_ = (v == "cupq");
+        m5_cupq125_ = (v == "cupq125");
     }
     if (m5_cup_)
         spdlog::info("[m5] 슬롯 '{}' 버튼 표 = 컵 판(Mode5PresetsCup.h — 컵 팔 «닿지 마라» · 드러누움 유지 t_goal {} s 상한)",
                      slot_name, m5::PRESETS_CUP[m5::preset_by_key('n')].hold_t_goal_max);
     if (m5_cupq_)
         spdlog::info("[m5] 슬롯 '{}' 버튼 표 = 컵 네발 판(Mode5PresetsCupQ.h — 컵 판 + 네발 기기 x 유지 z_mask 0 · 상한 없음)", slot_name);
+    if (m5_cupq125_)
+        spdlog::info("[m5] 슬롯 '{}' 버튼 표 = 컵 네발 판 · 대기 {} s(Mode5PresetsCupQ125.h — 컵 네발 판 + x 유지 t_goal 상한)",
+                     slot_name, m5::PRESETS_CUPQ125[m5::preset_by_key('x')].hold_t_goal_max);
     {
         std::string s; for (int m : slot_modes_) s += std::to_string(m) + " ";
         spdlog::info("[mode] {} (슬롯 '{}') 이 아는 모드: {}  — 거는 것은 enter()",
@@ -1732,7 +1736,8 @@ void State_Mimic::enter()
     //    안 맞추면 지난 체류의 마지막 mode5 명령이 첫 0.2 s 이력을 채운다. 사본을 tick 해 진짜 드라이버는
     //    t=0 에 둔다(첫 틱 명령 = 가는 중 · t_goal 0 — 도착 누적 dt < HOLD_S 라 z·g 와 무관).
     // 버튼 표도 «지금 들어가는 슬롯» 의 것으로(생성자가 담아 둔 값) — 드라이버를 그 표로 새로 만든다(상태는 아래에서 정한다).
-    g_m5 = g1::Mode5Driver(0.02, m5_cupq_ ? &m5::PRESETS_CUPQ : m5_cup_ ? &m5::PRESETS_CUP : &m5::PRESETS);
+    g_m5 = g1::Mode5Driver(0.02, m5_cupq125_ ? &m5::PRESETS_CUPQ125 : m5_cupq_ ? &m5::PRESETS_CUPQ
+                                 : m5_cup_ ? &m5::PRESETS_CUP : &m5::PRESETS);
     if (g_mode.row().mode5_cmd_live) {
         g_m5.press(m5::ENTER_PRESET);
         g_m5_cmd = g1::Mode5Driver(g_m5).tick(g_z_fk, {0.f, 0.f, -1.f});

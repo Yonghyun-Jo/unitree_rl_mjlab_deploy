@@ -4,6 +4,7 @@
 #include "Mode5Driver.h"
 #include "Mode5PresetsCup.h"
 #include "Mode5PresetsCupQ.h"
+#include "Mode5PresetsCupQ125.h"
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -132,6 +133,32 @@ int main() {
       ok = ok && c[m5::SLOT_Z_MASK] == 0.0f && c[m5::SLOT_T_GOAL] == 3.0f;
     }
     chk(ok, "컵 네발 판 press_hold(x): 150 tick 내내 z_mask 0 · t_goal 3.0");
+  }
+  // 6) 컵 네발 판 · 대기 1.25(2026-12-08, Mode5PresetsCupQ125.h): 컵 네발 판과 같고 x 행 유지 t_goal 상한만 1.25
+  //    (논문 측정 measure_pq_efz 의 대기 t_goal ≤ 1.25 와 같은 조건 — PLUMB 71,498 이 t_goal 3.0 으로 2 s 넘게 기다리면 스스로 일어선다)
+  {  // cupq125_rows_equal_cupq_except_x_hold_t
+    bool same = true;
+    for (int i = 0; i < m5::N_PRESETS; ++i) {
+      const m5::Preset &a = m5::PRESETS_CUPQ125[i], &b = m5::PRESETS_CUPQ[i];
+      same = same && std::strcmp(a.name, b.name) == 0 && a.key == b.key && a.z == b.z && a.transit_z_mask == b.transit_z_mask &&
+             a.hold_z_mask == b.hold_z_mask && a.hold_z_mask_s == b.hold_z_mask_s &&
+             (i == qx || a.hold_t_goal_max == b.hold_t_goal_max) &&
+             a.g_pelvis_unit == b.g_pelvis_unit && a.cmd == b.cmd && a.n == b.n;
+    }
+    chk(same && m5::PRESETS_CUPQ125[qx].hold_t_goal_max == 1.25, "컵 네발 판 · 대기 1.25: x 유지 상한 1.25 밖은 컵 네발 판과 같다");
+  }
+  {  // cupq125_press_hold_x
+    g1::Mode5Driver h(0.02, &m5::PRESETS_CUPQ125);
+    h.press_hold(qx);
+    bool ok = true;
+    for (int t = 0; t < 350; ++t) {   // 7 s = 2B 대본의 K → G
+      const g1::Mode5Driver::Cmd c = h.tick(0.42, {0.9f, 0.f, -0.43f});
+      ok = ok && h.holding() && c[m5::SLOT_Z_MASK] == 0.0f && c[m5::SLOT_T_GOAL] == 1.25f;
+    }
+    chk(ok, "컵 네발 판 · 대기 1.25 press_hold(x): 350 tick(7 s) 내내 유지 · z_mask 0 · t_goal 1.25");
+    h.press(qz);
+    const g1::Mode5Driver::Cmd c = h.tick(0.42, {0.9f, 0.f, -0.43f});
+    chk(!h.holding() && c[m5::SLOT_T_GOAL] == 0.0f, "컵 네발 판 · 대기 1.25: 그 뒤 직립 버튼 = 보통 전이(t_goal 0 부터, 상한은 유지에만)");
   }
   return g_fail ? 1 : 0;
 }

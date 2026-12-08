@@ -635,8 +635,11 @@ def cmd_line_rows(contract_names, dep_cmd_line, onnx_meta, head_train_args, step
 
 M5_PRESETS_SRC = "src/mjlab_g1_motion/mode5_presets.py"
 M5_HEADERS = {"default": "deploy/robots/g1/include/Mode5Presets.h", "cup": "deploy/robots/g1/include/Mode5PresetsCup.h",
-              "cupq": "deploy/robots/g1/include/Mode5PresetsCupQ.h"}
-M5_CUP_FAMILY = ("cup", "cupq")   # 컵 팔 «닿지 마라» 학습 head 가 쓸 수 있는 판(cupq = 컵 판 + 네발 유지 x 행, 2026-11-29)
+              "cupq": "deploy/robots/g1/include/Mode5PresetsCupQ.h",
+              "cupq125": "deploy/robots/g1/include/Mode5PresetsCupQ125.h"}
+M5_CUP_FAMILY = ("cup", "cupq", "cupq125")   # 컵 팔 «닿지 마라» 학습 head 가 쓸 수 있는 판(cupq = 컵 판 + 네발 유지 x 행, 2026-11-29 ·
+                                             # cupq125 = cupq + x 대기 t_goal 상한 1.25 = 논문 측정 조건, 2026-12-08)
+M5_QSTART_FAMILY = ("cupq", "cupq125")      # x 행이 네발 출발 학습의 시작 유지 행을 근거로 하는 판
 
 
 def mode5_presets_rows(mjlab, head_ta, head_commit, dep, read=None, git=None):
@@ -655,7 +658,7 @@ def mode5_presets_rows(mjlab, head_ta, head_commit, dep, read=None, git=None):
     if not head_ta:
         probs.append("mode5 head 의 train_args.json 을 못 읽음")
     if got not in M5_HEADERS:
-        probs.append("deploy.yaml mode5_presets '%s' 는 모르는 값(default · cup · cupq)" % got)
+        probs.append("deploy.yaml mode5_presets '%s' 는 모르는 값(default · cup · cupq · cupq125)" % got)
     elif got != want and not (want == "cup" and got in M5_CUP_FAMILY):
         probs.append("학습 명령표 %s(%s) 인데 배포 버튼 표 %s" % (want, os.path.basename(cmd_dir) or "기록 없음", got))
     if got in M5_CUP_FAMILY and "mode5_presets_" + got not in reqs:
@@ -663,10 +666,17 @@ def mode5_presets_rows(mjlab, head_ta, head_commit, dep, read=None, git=None):
     hdr = read(M5_HEADERS.get(got, M5_HEADERS["default"])) or ""
     m = re.search(r"mode5_presets\.py @ ([0-9a-f]{7,40})", hdr)
     hdr_commit = m.group(1) if m else None
-    if got == "cupq":   # 컵 네발 판의 x 행 = 네발 출발 학습의 시작 유지 행(start_hold_rows) — 그 head 만, 같은 행 파일로
+    if got in M5_QSTART_FAMILY:   # 컵 네발 판의 x 행 = 네발 출발 학습의 시작 유지 행(start_hold_rows) — 그 head 만, 같은 행 파일로
         if "qstart" not in os.path.basename(cmd_dir.rstrip("/")):
-            probs.append("컵 네발 판(cupq)은 네발 출발 학습(명령표 이름에 qstart) head 만 — 이 head 는 %s" % (os.path.basename(cmd_dir) or "기록 없음"))
-        ms = re.search(r"qstart_v1\.npz\(sha256 ([0-9a-f]{12})\)", hdr)
+            probs.append("컵 네발 판(%s)은 네발 출발 학습(명령표 이름에 qstart) head 만 — 이 head 는 %s" % (got, os.path.basename(cmd_dir) or "기록 없음"))
+        if got == "cupq125":   # 근거 sha 는 컵 네발 판 헤더에 있다(cupq125 는 그 표 + x 유지 상한)
+            hdr_q = read(M5_HEADERS["cupq"]) or ""
+            mt = re.search(r'"네발 기기", \'x\', [^,]+, [^,]+, [^,]+, [^,]+, ([-0-9.]+),', hdr)
+            notes.append("x 대기 t_goal 상한 %s — 논문 측정(measure_pq_efz 대기 t_goal ≤ 1.25)과 같은 조건 · 학습 네발 유지 행은 3.0"
+                         % (mt.group(1) if mt else "?"))
+        else:
+            hdr_q = hdr
+        ms = re.search(r"qstart_v1\.npz\(sha256 ([0-9a-f]{12})\)", hdr_q)
         ta_sha = str(ta.get("mode5_start_hold_rows_sha256") or "")
         if not ms:
             probs.append("Mode5PresetsCupQ.h 의 시작 유지 행 sha 를 못 읽음")
