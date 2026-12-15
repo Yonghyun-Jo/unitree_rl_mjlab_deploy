@@ -1,0 +1,25 @@
+# 컵 들고 서서 → 세발(왼손 + 두 무릎 + 두 발, 오른손 · 오른팔꿈치 닿지 마라) 내려가기 — 아케이드 새 role cup_down(C) · g1_ctrl 2B sim2sim 용. 12-15.
+# 사용자 12-15: «아케이드에 컵 든 상태로 엎드리기가 가능하게끔 세팅 … 실기까지도 (아케이드 자체로)» → «추천안대로 2B sim2sim 까지 진행해줘».
+# 이 정책은 일어서기를 배우지 않았다(명령표 = 서기 · 내려가기 · 네발 유지뿐). 아케이드 흐름 = 컵 걷기에서 C → 이 정책으로 내려감 → 도착 즉시
+#   컵 네발 정책(cup_quad)의 네발 유지로 넘김 → G 는 cup_quad 가 기립.
+# head = 배포 예산 z 3 을 residual_actor.0 bias 로 접은 사본(efppo_z 는 ONNX 경로가 없어서, ef_z_input 없음 = z 를 그대로 입력 → 상수로 접어도 된다).
+#   원본 ~/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-14_16-38-29_m5ez_quaddown_press50_cupground_hand0_lvl35_k6_z0-8_from64k_10k/model_73997.pt (md5 b3dfd472…)
+#   접기 도구 ~/mjlab1.4/_cup_demo/efz_fold/fold_z.py, 첫 층 검산 최대 차 4.8e-7. 원본은 읽기만 했다.
+# 도지 GPU 5 학습이라 run 에 training_meta.json 이 없다 — 패리티는 server_pull_meta 의 브랜치(cup_auto)와 시작 시각으로 2b6aae7 을 추정한다(WARN).
+#   띄울 때 도지 사본 src 218 파일 md5 = cup_auto 2b6aae7 로 대조해 두었다(원장 261211_cup_descend_data_check.md 추가 22).
+# 컵 자세 palm · 학습 물리 real_torso · 버튼 표 = 컵 판(mode5_presets cup, «네발 기기» x = 학습 버튼 프리셋). ACTIVE.yaml · config 기본 슬롯은 그대로(시뮬 · 아케이드 후보 전용).
+day: 261215
+candidates:
+  - alias: v1
+    label: cupd_plumb_74k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: /home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-14_16-38-29_m5ez_quaddown_press50_cupground_hand0_lvl35_k6_z0-8_from64k_10k_z3/model_73997.pt
+    modes: [5]
+    summary: "컵 들고 서서 → 세발 내려가기 73,997(z 3 접음) — 학습 sim 성공 88.9 %(ζ 0.05), 컵 · 오른손 바닥 닿음 0 %"
+    watch: ["시뮬 전용", "내려가며 왼손 짚는 충격(1.65 s)", "도착 뒤 컵 네발 정책으로 넘긴 뒤 G 기립이 되는가(도착 자세 = 왼손 · 왼무릎 · 오른발)"]
+    note: "PLUMB(원형 EFPPO κ 6 · z 0 ~ 8 + 수평 35°, cup_auto efppo_z) 버튼 시나리오 2단계 재학습 — 서기 프레임 출발 → 가만히 1 s(컵) → 버튼 «네발 기기»(컵 판) → 도착 뒤 유지, 누른 뒤 6 s. 컵 ↔ 바닥 접촉 종료 · 오른손 바닥 종료 0 N. run 2026-12-14_16-38-29_m5ez_quaddown_press50_cupground_hand0_lvl35_k6_z0-8_from64k_10k(63,999 → 73,997, 도지 GPU 5, ζ 0.05)의 마지막 저장. 학습 sim(z 3 · DR 없음 · 시드 0 · 서서 출발 840 판, 판정 = 도착 ∧ 무넘침 ∧ 컵 기울기 ≤ 35° ∧ 컵 · 오른손 · 손목 바닥 안 닿음): 88.9 % ± 1.0 · 시드 1 90.7 % · 학습 DR 88.1 % · 도착 99.0 % · 바닥 닿음 0 / 0 / 0 % · 내려가기 1.65 s · 컵 높이 0.30 m · 같은 판 ζ 0.005 채점 79.0 %. 도착 자세 = 골반 0.38 m · 숙임 69° · 왼손 100 % · 왼정강이 99 % · 오른정강이 21 % · 오른발 96 %(cup_quad 학습 출발 자세 = 골반 0.45 · 52° · 두 무릎과 다름). 원장 = aiws mjlab_g1_motion/experiments/261211_cup_descend_data_check.md 추가 27."
