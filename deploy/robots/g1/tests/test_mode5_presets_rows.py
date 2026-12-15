@@ -79,6 +79,69 @@ def test_cupq125_start_rows_sha_must_match():
     assert v == C.V_FAIL, note
 
 
+# ── 헤더 원장 commit ↔ 학습 commit 의 mode5_presets.py 가 다를 때(2026-12-15) ──
+# 기존 최상위 정의가 전부 그대로이고 새 정의만 더해졌으면(학습 전용 BatchGoalDriver 등) 버튼 표는 같다 → PASS(메모에 추가 이름).
+# 기존 정의가 하나라도 바뀌거나 빠지면 FAIL(컵 판을 다시 생성).
+SRC_OLD = '''"""버튼 표."""
+import torch
+PRESETS_DATA = (("네발 기기", 0.42),)
+def build_cmd(p):
+    """명령 한 줄."""
+    return p[1]  # 주석은 표에 안 쓰인다
+'''
+SRC_ADD = SRC_OLD + '''
+
+class BatchGoalDriver:
+    """배치판."""
+    def tick(self):
+        return build_cmd(PRESETS_DATA[0])
+'''
+SRC_CHANGED = SRC_OLD.replace("0.42", "0.45")
+SRC_COMMENT = SRC_OLD.replace("# 주석은 표에 안 쓰인다", "# 주석만 바꿈").replace('"""명령 한 줄."""', '"""명령 한 줄(설명만 바꿈)."""')
+SRC_USES_NEW = SRC_OLD.replace("return p[1]", "return helper(p)") + "\ndef helper(p):\n    return p[1]\n"
+
+
+def git_two(old, new):
+    def g(*a):
+        if a[0] == "diff":
+            return R(0, " src/mjlab_g1_motion/mode5_presets.py | 1 +\n" if old != new else "")
+        if a[0] == "show":
+            return R(0, old if a[1].startswith("39168a975208:") else new)
+        return R(1, "")
+    return g
+
+
+def verdict_src(old, new):
+    rows = C.mode5_presets_rows("/x", TA_SUP, "abc1234", {"mode5_presets": "cup", "requires": ["mode5_presets_cup"]},
+                                read=hdr, git=git_two(old, new))
+    return rows[0][4], rows[0][5]
+
+
+def test_cup_header_added_def_only_passes():
+    v, note = verdict_src(SRC_OLD, SRC_ADD)
+    assert v == C.V_PASS and "BatchGoalDriver" in note, note
+
+
+def test_cup_header_changed_value_fails():
+    v, note = verdict_src(SRC_OLD, SRC_CHANGED)
+    assert v == C.V_FAIL and "다시 생성" in note and "PRESETS_DATA" in note, note
+
+
+def test_cup_header_comment_docstring_only_passes():
+    v, note = verdict_src(SRC_OLD, SRC_COMMENT)
+    assert v == C.V_PASS, note
+
+
+def test_cup_header_old_def_using_new_name_fails():
+    v, note = verdict_src(SRC_OLD, SRC_USES_NEW)
+    assert v == C.V_FAIL and "build_cmd" in note, note
+
+
+def test_cup_header_removed_def_fails():
+    v, note = verdict_src(SRC_ADD, SRC_OLD)
+    assert v == C.V_FAIL and "BatchGoalDriver" in note, note
+
+
 if __name__ == "__main__":
     bad = 0
     for name, fn in sorted(globals().items()):
