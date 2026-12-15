@@ -39,6 +39,7 @@ mjlab→g1_ctrl 경로에서는 한 번도 돌지 않았다. 사람이 «맞겠�
 from __future__ import annotations
 
 import argparse
+import ast
 import datetime as _dt
 import hashlib
 import importlib.util
@@ -642,6 +643,67 @@ M5_CUP_FAMILY = ("cup", "cupq", "cupq125")   # 컵 팔 «닿지 마라» 학습 
 M5_QSTART_FAMILY = ("cupq", "cupq125")      # x 행이 네발 출발 학습의 시작 유지 행을 근거로 하는 판
 
 
+def _m5src_top(src):
+    """mode5_presets.py 소스 → 최상위 문장 [(이름들, ast.dump, node)]. docstring 은 빼고 비교한다(주석은 ast 에 없다)."""
+    tree = ast.parse(src)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
+            b = node.body
+            if b and isinstance(b[0], ast.Expr) and isinstance(b[0].value, ast.Constant) and isinstance(b[0].value.value, str):
+                node.body = b[1:] or [ast.Pass()]
+    out = []
+    for st in tree.body:
+        if isinstance(st, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
+            names = (st.name,)
+        elif isinstance(st, (ast.Import, ast.ImportFrom)):
+            names = tuple((a.asname or a.name).split(".")[0] for a in st.names)
+        elif isinstance(st, ast.Assign):
+            names = tuple(n.id for t in st.targets for n in ast.walk(t) if isinstance(n, ast.Name))
+        elif isinstance(st, ast.AnnAssign) and isinstance(st.target, ast.Name):
+            names = (st.target.id,)
+        else:
+            names = ()
+        out.append((names, ast.dump(st), st))
+    return out
+
+
+def _m5src_additive(git, old_c, new_c):
+    """헤더 원장 commit → 학습 commit 사이 mode5_presets.py 변화가 «최상위 정의 추가만» 인가 — (참/거짓, 설명) (2026-12-15).
+    참 = 원장 쪽 최상위 문장이 학습 쪽에 같은 순서 · 같은 내용(주석 · docstring 제외)으로 전부 있고, 더해진 것은 이름 있는 정의
+    (기존 이름을 다시 정의하지 않음)뿐이며, 기존 문장이 그 새 이름을 쓰지 않는다. 그러면 헤더 생성기가 읽는 정의(PRESETS · build_cmd ·
+    GoalDriver …)는 원장 때와 같다 — 학습 전용 배치판(BatchGoalDriver, cup_auto 70cb89e) 추가가 이 경우다. 하나라도 어긋나면 거짓."""
+    srcs = []
+    for c in (old_c, new_c):
+        r = git("show", "%s:%s" % (c, M5_PRESETS_SRC))
+        if getattr(r, "returncode", 1) != 0:
+            return False, "git show %s 실패" % _short(c)
+        srcs.append(r.stdout or "")
+    try:
+        old, new = _m5src_top(srcs[0]), _m5src_top(srcs[1])
+    except SyntaxError as e:
+        return False, "구문 해석 실패: %s" % e
+    keep, j = set(), 0
+    for names, d, _ in old:
+        while j < len(new) and new[j][1] != d:
+            j += 1
+        if j == len(new):
+            return False, "바뀌거나 빠진 정의: %s" % (", ".join(names) or "이름 없는 최상위 문장")
+        keep.add(j)
+        j += 1
+    added = [new[k] for k in range(len(new)) if k not in keep]
+    if any(not names for names, _, _ in added):
+        return False, "이름 없는 최상위 문장이 더해졌다"
+    added_names = {n for names, _, _ in added for n in names}
+    old_names = {n for names, _, _ in old for n in names}
+    if added_names & old_names:
+        return False, "기존 이름을 다시 정의: %s" % ", ".join(sorted(added_names & old_names))
+    for names, _, node in old:
+        hit = sorted({n.id for n in ast.walk(node) if isinstance(n, ast.Name)} & added_names)
+        if hit:
+            return False, "기존 정의 %s 가 새 이름 %s 를 쓴다" % (", ".join(names) or "?", ", ".join(hit))
+    return True, ", ".join(sorted(added_names)) or "없음"
+
+
 def mode5_presets_rows(mjlab, head_ta, head_commit, dep, read=None, git=None):
     """mode5 버튼 표(기능 mode5_presets_cup · mode5_presets_cupq, 2026-11-28 · 29)의 행 — [(rid, 항목, 학습/원장, 배포, 판정, 메모)].
     학습 = mode5 head 의 train_args `mode5_cmd_dir`(컵 팔 «닿지 마라» 로 바꾼 표 = 이름에 `cupR`, make_cup_cmd_tables) ·
@@ -692,7 +754,13 @@ def mode5_presets_rows(mjlab, head_ta, head_commit, dep, read=None, git=None):
             if getattr(r, "returncode", 0) != 0:
                 probs.append("git diff %s %s 실패" % (hdr_commit, _short(head_commit)))
             elif (r.stdout or "").strip():
-                probs.append("헤더 원장 %s 와 학습 %s 의 mode5_presets.py 가 다르다 — 컵 판을 다시 생성할 것" % (hdr_commit, _short(head_commit)))
+                same, why = _m5src_additive(git, hdr_commit, head_commit)
+                if same:
+                    notes.append("헤더 원장 %s ↔ 학습 %s: mode5_presets.py 는 최상위 정의 추가만(%s) — 기존 정의는 주석 · docstring 밖 "
+                                 "전부 같다(버튼 표 같음)" % (hdr_commit, _short(head_commit), why))
+                else:
+                    probs.append("헤더 원장 %s 와 학습 %s 의 mode5_presets.py 가 다르다(%s) — 컵 판을 다시 생성할 것"
+                                 % (hdr_commit, _short(head_commit), why))
     else:
         notes.append("기본 판 원장 commit 은 head 학습 commit 과 대조하지 않는다(종전과 같음)")
     return [("cmd.mode5_presets", "mode5 버튼 표 (deploy.yaml mode5_presets)",

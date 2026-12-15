@@ -20,6 +20,9 @@ def git_same(*a):
 
 
 def git_diff(*a):
+    if a and a[0] == "show":   # 기존 정의(PRESETS_DATA)의 값이 바뀐 두 판 — «정의 추가만» 이 아니다(2026-12-15)
+        z = "0.42" if a[1].startswith("6baaec9") else "0.45"
+        return types.SimpleNamespace(returncode=0, stdout="PRESETS_DATA = (('네발 기기', %s),)\n" % z)
     return types.SimpleNamespace(returncode=0, stdout=" src/mjlab_g1_motion/mode5_presets.py | 2 +-\n")
 
 
