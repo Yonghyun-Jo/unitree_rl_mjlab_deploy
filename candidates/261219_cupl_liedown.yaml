@@ -1,0 +1,23 @@
+# 컵 들고 서 있다가 → 눕기(버튼 «드러누움») — 배포 물리 확인용 슬롯(아케이드 · g1_ctrl 2B sim2sim). 12-19.
+# 사용자 12-19: «네 74,000 배포 물리 확인 진행해줘» — 학습 sim 후보를 배포 경로(ONNX · C++ 제어기 · 아케이드 물리)에 올려
+#   ① 착지 속도 ② 다른 정책에서 넘겨받을 때 넘침 ③ 넘겨받은 뒤 2 s 처짐 ④ 서 있는 동안 밀림 · 안전 트립을 본다. 실기는 이번 범위 밖.
+# 이 정책은 일어서기를 배우지 않았다(명령표 = 서기 · 눕기 · 누운 채 유지). 기립은 누움 컵 기립 정책(role cup)의 몫.
+# head = 배포 예산 z 0 을 residual_actor.0 bias 로 접은 사본(efppo_z, ef_z_input 없음 = z 를 그대로 입력 → 상수로 접어도 된다).
+#   원본 ~/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-17_15-20-10_m5ez_liedown_ld5lh_downv08_press50_ins2_cmdgate_arrW1_nomask_lvl35_k6_z0-8_from73k_2k/model_74000.pt (md5 f97d3d3c…)
+#   접기 도구 ~/mjlab1.4/_cup_demo/efz_fold/fold_z.py, 첫 층 검산 최대 차 4.8e-7. 원본은 읽기만 했다.
+# 컵 자세 palm · 학습 물리 real_torso · 버튼 = «드러누움». ACTIVE.yaml · config 기본 슬롯은 그대로(시뮬 · 아케이드 후보 전용).
+day: 261219
+candidates:
+  - alias: v1
+    label: cupl_plumb_74k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: /home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-17_15-20-10_m5ez_liedown_ld5lh_downv08_press50_ins2_cmdgate_arrW1_nomask_lvl35_k6_z0-8_from73k_2k_z0/model_74000.pt
+    modes: [5]
+    summary: "컵 들고 서 있다가 → 눕기 74,000(z 0 접음) — 학습 sim 2 s 서 있다가 버튼 무넘침 98.8 % · 착지 1.02 m/s"
+    watch: ["시뮬 전용", "넘겨받은 뒤 2 s 처짐(학습 sim 에서 골반 0.72 → 0.70 m)", "착지 속도(학습 sim 1.02 m/s, 목표 1.0)"]
+    note: "PLUMB(원형 EFPPO κ 6 · z 0 ~ 8 + 수평 35°, cup_auto efppo_z) 서 있다가 눕기 — 왼손 짚기 생성기(ld5lh) · 하강 속도 초과 벌점(문턱 0.8 m/s, 가중치 −10) · 학습에도 리셋 뒤 2 s 서 있다가 버튼(insert 2.0). run 2026-12-17_15-20-10_m5ez_liedown_ld5lh_downv08_press50_ins2_cmdgate_arrW1_nomask_lvl35_k6_z0-8_from73k_2k(73,000 → 74,999, com2, ζ 0.05, launch commit 2aca8c1)의 74,000. 학습 sim(z 0 · DR 없음 · 시드 0 · 2 s 서 있다가 버튼 · 서서 출발 455 판, 판정 = 도착 ∧ 무넘침 ∧ 컵 기울기 ≤ 35°): 무넘침 98.8 % · 시드 1 99.3 % · 학습 DR 96.9 % · 도착 100 % · 골반 최대 하강 중앙 1.02 m/s(학습 DR 0.96) · 1.5 ~ 4 s 서 있다가 눌러도 무넘침 99.1 ~ 99.8 % · 착지 0.95 ~ 1.01. 약점: 리셋 뒤 2 s 무렵 처짐(7.5 % 가 버튼 전 골반 0.65 m 아래) · 서 있는 동안 골반 수평 0.27 m/s. 왼손은 짚지 않음. 원장 = aiws mjlab_g1_motion/experiments/261211_cup_descend_data_check.md 추가 42."
