@@ -1,0 +1,20 @@
+# 쟁반 과제(컵 논문 두 번째 과제, 웨이터 자세 W3) 2단계 PLUMB 네발 기립 73,000 — 아케이드 cup_quad(네발 K)의 쟁반 갈래 후보. 12-22.
+# 사용자 12-22: «… 이건 아케이드 실기에 넣어줄 수 있을까? (최대한 실기는 다양한 동작들을 넣어놔야함)» — 보행 101,000 과 함께 1단계보다 나은 것을 넣는다.
+# 2단계 = 물체 안전 학습(원형 EFPPO, 원뿔 20° + 수평 35°). 예산 z 1 을 첫 층 bias 로 접은 사본에서 내보낸다(최대 차 4.8e-7).
+# z 1 을 고른 까닭 = 바깥 문제는 이 정책에서 조건을 못 맞춰 큰 z(평균 5.9)를 골라 쟁반이 47° 기운다. z 1 이면 25°(실험 노트 12-21 23:05).
+# 버튼 표 = 컵 네발 판 대기 1.25(cupq125) — 1단계 슬롯(261221_t2_trayq_rew_64k)과 같다. 이 repo 의 생성 도구는 버튼 표를 모르므로 만든 뒤 deploy.yaml 에 그 슬롯의 두 줄(requires · mode5_presets)을 그대로 넣었다. ACTIVE.yaml · config 기본 슬롯은 그대로.
+day: 261222
+candidates:
+  - alias: t1
+    label: trayq_plumb_73k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: /home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-21_15-42-17_m5ez_tray_quad_cone20_lvl35_k6_z0-8_from64k5_9k5_z1/model_73000.pt
+    modes: [5]
+    summary: "쟁반 네발 기립 2단계 PLUMB 73,000 — 물체 안전 학습, z 1 고정"
+    watch: ["시뮬 전용", "일어서는 동안 판 기울기(학습 sim 최대 중앙 25°)", "G 전에 스스로 일어서는가(네발 대기)"]
+    note: "쟁반 2단계 PLUMB(efppo_z κ 6 · z 0 ~ 8 · 원뿔 20° + 수평 35° · 필터 없음), 배포 z 1 고정(접음, 사본 md5 74ef0316). run 2026-12-21_15-42-17_m5ez_tray_quad_cone20_lvl35_k6_z0-8_from64k5_9k5(com2, cup_auto, 64,500 → 73,999)의 model_73000. 학습 sim(825 시도 · 시드 0 · z 1, 진단용): 섬 98.9 % · 넘어짐 0 · φ 최대 중앙 25.3° · 물체 지킴 19 cm 88.7 % · 12 cm 98.4 % · 26 cm 54.8 % · μ 0.4 89.9 %(1단계 19 cm 47.9 %). 바깥 문제로 재면 φ 47.5° · 결합 19 cm 21.6 %. 원장 = aiws mjlab_g1_motion/experiments/261219_tray_task_cone.md «12-21 23:05» · «23:45»."
