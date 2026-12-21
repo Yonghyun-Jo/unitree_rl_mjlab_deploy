@@ -1,0 +1,68 @@
+{
+  "exported_at": "2026-12-21",
+  "slot": "261221_v1_cupw_rcrl_84k5",
+  "trial": "v1",
+  "trial_day": "2026-12-21",
+  "summary": "논문 RCRL 컵 보행 · 달리기 84,500(새 base 140,500) — 표 III ζ 0.005 무넘침 보행 77.7 / 65.5 % · 달리기 66.0 / 60.7 %(학습 DR / DR 없음)",
+  "watch": [
+    "PLUMB 84k5 · 79k 와 비교: 달리기에서 컵 흔들림",
+    "멈출 때 넘침(학습 sim 정지 시험 넘침 36.6 %, PLUMB 28.9 %)",
+    "컵을 손바닥에 눕혀 쥔 자세(palm)"
+  ],
+  "note": "논문 RCRL 대조군 보행 · 달리기(--safety rcrl · λ_max 3 · lr 3e-5 · critic 덧칸 · 수평 35° · h_scale 0.8 · 잡음 상한 0.1 · 출렁임 ζ 0.005 고정), 예산 z 입력 없음. palm 컵 자세 + real_torso. base = 컵 보행 정책 넷으로 다시 증류한 flow base 140,500(keep_140500_rebuilt.pt). run 2026-12-18_05-48-47_m1rcrl_rb140k5_cont78k5_std01_10k_zfix005_ep22st2_testcmd(ahtcai GPU 1, cup_walk_rebase, 78,499 → 88,498)의 model_84500(md5 3f3b3f12). 표 III(20 s 구간 규약, ζ 0.005): 보행 77.7 / 65.5 % · 달리기 66.0 / 60.7 %(같은 표 PLUMB 84,498 = 79.8 / 68.5 · 65.1 / 59.4). 10 s 시도 새 시드 4 ~ 7: 보행 77.3 ± 2.5 · 달리기 65.2 ± 0.9(PLUMB 84,498 79.7 · 63.5). 넘어짐 0. 정지 시험(seed 1) 넘침 36.6 %(PLUMB 28.9 %). 원장 = aiws mjlab_g1_motion/experiments/261215_cup_walk_rebase.md «12-19 새 base RCRL 결과» · 261217_cup_rcrl_baseline.md.",
+  "staged_by": "deploy/scripts/stage_candidates.py",
+  "requires": [
+    "obs_contract",
+    "gait_mode_table",
+    "ref_foot_height_ref",
+    "gait_settle",
+    "gait_min_swing",
+    "safety_per_joint",
+    "mode_table",
+    "obs_contract_v2",
+    "mode5_driver",
+    "ground_safety",
+    "limb_z_obs",
+    "cmd_line"
+  ],
+  "sampling_steps": "6",
+  "actor_hidden_dims": "[1024, 1024, 1024, 512]",
+  "obs_dim": "3009",
+  "obs_contract_version": "2",
+  "obs_contract": "base_ang_vel:3:10,projected_gravity:3:10,command:58:10,motion_root_ori_b:6:10,joint_pos:29:10,joint_vel:29:10,actions:29:10,base_vel:3:10,mask:8:10,foot_z:2:10,limb_z:4:10,mode5_cmd:53:10,preview_on:1:1,preview_k1:35:1,preview:700:1,cmd_preview:3:1",
+  "flow_base_checkpoint": "/home/piene/mjlab1.4/_cup_demo/export_base_261221/2026-12-15_03-33-40_rebase_m1cup_4t_stop20_beta05_steps6_5k_critic375/keep_140500_rebuilt_critic375.pt",
+  "mode1_ckpt": "/home/piene/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-18_05-48-47_m1rcrl_rb140k5_cont78k5_std01_10k_zfix005_ep22st2_testcmd/model_84500.pt",
+  "mode1_run": "2026-12-18_05-48-47_m1rcrl_rb140k5_cont78k5_std01_10k_zfix005_ep22st2_testcmd",
+  "mode1_launch_commit": "",
+  "mode1_launch_commit_inferred": false,
+  "mode2_ckpt": "none",
+  "mode3_ckpt": "none",
+  "manifest": "motions/g1_flow_specialists_c2.yaml",
+  "deploy_min_swing": 0.08,
+  "gait_parity": {
+    "근거": "체크포인트 run 의 training_meta.json commit 에서 stage4_mode1_env_cfg.FOOT_GEN 을 읽어 대조",
+    "train_FOOT_GEN": {},
+    "min_swing": "⚠ 학습 FOOT_GEN.min_swing[1] = 0 인데 배포는 0.08 — 의도한 A/B 가 아니면 사고"
+  },
+  "verify": {
+    "onnx_md5": "2af90b0e5f815ebfbe6ac8f392a20745",
+    "sim2sim_walk": "미실행 — 사용자가 확인",
+    "real_robot": "미실행"
+  },
+  "export_cmd": "cd /home/piene/mjlab1.4/mjlab_g1_cupwalk_rebase && /home/piene/.local/bin/uv run --no-sync --with onnxruntime==1.22.0 python -m mjlab_g1_motion.scripts.tools.export_multihead_onnx --flow-base-checkpoint /home/piene/mjlab1.4/_cup_demo/export_base_261221/2026-12-15_03-33-40_rebase_m1cup_4t_stop20_beta05_steps6_5k_critic375/keep_140500_rebuilt_critic375.pt --manifest motions/g1_flow_specialists_c2.yaml --head 1=/home/piene/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-18_05-48-47_m1rcrl_rb140k5_cont78k5_std01_10k_zfix005_ep22st2_testcmd/model_84500.pt --sampling-steps 6 --out exported/261221_v1_cupw_rcrl_84k5/policy.onnx",
+  "deployed": {
+    "status": "pending — stage_candidates --robot 또는 policy_slot push"
+  },
+  "export_commit": {
+    "head": null,
+    "note": "export 건너뜀 — 이미 있던 ONNX(메타 동일)를 썼다"
+  },
+  "heads": {
+    "1": "/home/piene/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-18_05-48-47_m1rcrl_rb140k5_cont78k5_std01_10k_zfix005_ep22st2_testcmd/model_84500.pt"
+  },
+  "modes": [
+    1
+  ],
+  "mjlab_ws": "/home/piene/mjlab1.4/mjlab_g1_cupwalk_rebase",
+  "clips": 0
+}

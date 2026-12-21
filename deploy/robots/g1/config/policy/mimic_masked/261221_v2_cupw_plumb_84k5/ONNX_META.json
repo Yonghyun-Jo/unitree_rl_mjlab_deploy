@@ -1,0 +1,80 @@
+{
+  "exported_at": "2026-12-21",
+  "slot": "261221_v2_cupw_plumb_84k5",
+  "trial": "v2",
+  "trial_day": "2026-12-21",
+  "summary": "논문 PLUMB 컵 보행 · 달리기 84,498(새 base 140,500, z 3 접음) — 표 III ζ 0.005 무넘침 보행 79.8 / 68.5 % · 달리기 65.1 / 59.4 %",
+  "watch": [
+    "79k(옛 base) 대비 달리기에서 컵 흔들림(학습 sim 달리기 22 → 64 %)",
+    "멈출 때 넘침(학습 sim 정지 시험 28.9 %)",
+    "컵을 손바닥에 눕혀 쥔 자세(palm)"
+  ],
+  "note": "논문 PLUMB 보행 · 달리기(원형 EFPPO efppo_z κ 6 · z 0 ~ 8 · 수평 35° · h_scale 0.8 · 잡음 상한 0.1 · ζ 0.005 고정), 배포 z 3 고정(접음). palm + real_torso. base = 다시 증류한 flow base 140,500. run 2026-12-16_11-06-46_m1ez_rb140k5_cont78k5_std01_6k_zfix005_ep22st2_testcmd_r2(ahtcai GPU 0, cup_walk_rebase, 78,499 → 84,498)의 model_84498(원본 md5 f5c998bf · 접은 사본 df83c41e). 표 III(20 s 구간 규약, ζ 0.005): 보행 79.8 / 68.5 % · 달리기 65.1 / 59.4 %. 10 s 시도 새 시드 4 ~ 7(예산 고정 3): 보행 79.7 ± 1.7 · 달리기 63.5 ± 0.6 · 평균 71.6(T2 80,500 은 66.8 · 19.7). 넘어짐 0. 정지 시험(seed 1) 넘침 28.9 %. 원장 = aiws mjlab_g1_motion/experiments/261215_cup_walk_rebase.md.",
+  "staged_by": "deploy/scripts/stage_candidates.py",
+  "requires": [
+    "obs_contract",
+    "gait_mode_table",
+    "ref_foot_height_ref",
+    "gait_settle",
+    "gait_min_swing",
+    "safety_per_joint",
+    "mode_table",
+    "obs_contract_v2",
+    "mode5_driver",
+    "ground_safety",
+    "limb_z_obs",
+    "cmd_line"
+  ],
+  "sampling_steps": "6",
+  "actor_hidden_dims": "[1024, 1024, 1024, 512]",
+  "obs_dim": "3009",
+  "obs_contract_version": "2",
+  "obs_contract": "base_ang_vel:3:10,projected_gravity:3:10,command:58:10,motion_root_ori_b:6:10,joint_pos:29:10,joint_vel:29:10,actions:29:10,base_vel:3:10,mask:8:10,foot_z:2:10,limb_z:4:10,mode5_cmd:53:10,preview_on:1:1,preview_k1:35:1,preview:700:1,cmd_preview:3:1",
+  "flow_base_checkpoint": "/home/piene/mjlab1.4/_cup_demo/export_base_261221/2026-12-15_03-33-40_rebase_m1cup_4t_stop20_beta05_steps6_5k_critic375/keep_140500_rebuilt_critic375.pt",
+  "mode1_ckpt": "/home/piene/mjlab1.4/mjlab_g1_motion/logs/_probe/walk_lit/261215_rebase/2026-12-16_11-06-46_m1ez_rb140k5_cont78k5_std01_6k_zfix005_ep22st2_testcmd_r2_z3/model_84498.pt",
+  "mode1_run": "2026-12-16_11-06-46_m1ez_rb140k5_cont78k5_std01_6k_zfix005_ep22st2_testcmd_r2_z3",
+  "mode1_launch_commit": "44275d8b965353a9352a0617e773754397f182e3",
+  "mode1_launch_commit_inferred": true,
+  "mode2_ckpt": "none",
+  "mode3_ckpt": "none",
+  "manifest": "motions/g1_flow_specialists_c2.yaml",
+  "deploy_min_swing": 0.08,
+  "gait_parity": {
+    "근거": "체크포인트 run 의 training_meta.json commit 에서 stage4_mode1_env_cfg.FOOT_GEN 을 읽어 대조",
+    "train_FOOT_GEN": {
+      "cadence_scale": 1.15,
+      "settle_eff": 0.15,
+      "settle_phase": 0.07,
+      "turn_k": 0.3,
+      "stance_z": 0.066,
+      "settle_steps": {
+        "1": 100.0
+      },
+      "min_swing": {
+        "1": 0.08
+      }
+    },
+    "min_swing": "학습 FOOT_GEN.min_swing[1] = 0.08 -> 동일 (train ≡ deploy)"
+  },
+  "verify": {
+    "onnx_md5": "579e51f6586248bc65058a52b8ca625f",
+    "sim2sim_walk": "미실행 — 사용자가 확인",
+    "real_robot": "미실행"
+  },
+  "export_cmd": "cd /home/piene/mjlab1.4/mjlab_g1_cupwalk_rebase && /home/piene/.local/bin/uv run --no-sync --with onnxruntime==1.22.0 python -m mjlab_g1_motion.scripts.tools.export_multihead_onnx --flow-base-checkpoint /home/piene/mjlab1.4/_cup_demo/export_base_261221/2026-12-15_03-33-40_rebase_m1cup_4t_stop20_beta05_steps6_5k_critic375/keep_140500_rebuilt_critic375.pt --manifest motions/g1_flow_specialists_c2.yaml --head 1=/home/piene/mjlab1.4/mjlab_g1_motion/logs/_probe/walk_lit/261215_rebase/2026-12-16_11-06-46_m1ez_rb140k5_cont78k5_std01_6k_zfix005_ep22st2_testcmd_r2_z3/model_84498.pt --sampling-steps 6 --out exported/261221_v2_cupw_plumb_84k5/policy.onnx",
+  "deployed": {
+    "status": "pending — stage_candidates --robot 또는 policy_slot push"
+  },
+  "export_commit": {
+    "head": null,
+    "note": "export 건너뜀 — 이미 있던 ONNX(메타 동일)를 썼다"
+  },
+  "heads": {
+    "1": "/home/piene/mjlab1.4/mjlab_g1_motion/logs/_probe/walk_lit/261215_rebase/2026-12-16_11-06-46_m1ez_rb140k5_cont78k5_std01_6k_zfix005_ep22st2_testcmd_r2_z3/model_84498.pt"
+  },
+  "modes": [
+    1
+  ],
+  "mjlab_ws": "/home/piene/mjlab1.4/mjlab_g1_cupwalk_rebase",
+  "clips": 0
+}
