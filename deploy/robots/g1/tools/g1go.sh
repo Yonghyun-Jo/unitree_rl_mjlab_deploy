@@ -9,7 +9,8 @@
 #   ① 이미 도는 g1_ctrl → 건드리지 않고 멈춤. g1_ctrl 없이 남은 tmux 세션 g1_arcade(죽은 창 · 중계)는 치운다
 #   ② 실시간 몫 — 이 쉘의 cpu cgroup 의 cpu.rt_runtime_us 가 0 이면 SCHED_FIFO 가 거부된다(tools/systemd/piene-rt-budget.service)
 #   ③ 빌드 · 권한(setcap cap_sys_nice,cap_ipc_lock) · 묶음 폴더
-#   ④ 모터 채널 · 자세(g1_pose_check.py, 읽기 전용) — 채널을 내장 제어기가 쥐고 있으면 L2+R2 를 안내하고 비워질 때까지 기다린다
+#   ④ 모터 채널 · 자세(g1_pose_check.py, 읽기 전용) — 채널을 내장 제어기가 쥐고 있으면 L2+R2 를 안내하고 비워질 때까지 기다린다.
+#      기본자세에서 많이 벗어난 관절은 알리기만 하고 막지 않는다
 #   ⑤ run_g1_arcade.sh eth0 … --relay. 🔴 로 끝나면 Passive 로 떠 있는 g1_ctrl 을 끄고 세션을 치운 뒤 멈춘다
 #   ⑥ 🟢 면 브라우저 주소를 찍고 창 ctrl 로 들어간다
 # 🔴 이 스크립트는 로봇을 움직이지 않는다 — f · m 은 사람이 친다. --check 는 ①~④ 만 하고 띄우지 않는다.
@@ -96,6 +97,8 @@ while :; do
   "$PY" "$HERE/g1_pose_check.py" "$NET"
   RC=$?
   [[ $RC -eq 0 ]] && break
+  # 꼬인 관절(끝 코드 3)은 막지 않는다 — FixStand 가 스스로 돌린다(사용자 2026-12-21). 위 줄은 «f 를 치면 이만큼 돈다» 는 알림.
+  if [[ $RC -eq 3 ]]; then echo "  ⚠ 막지 않고 이어 간다 — f 를 치면 위 관절이 2 s 동안 기본자세로 돈다(팔 · 다리 주변을 비운다)"; break; fi
   [[ $RC -eq 4 ]] || die "자세 · 상태 점검 실패(끝 코드 $RC) — 위 줄을 고친 뒤 다시"
   (( SECONDS - T0 < WAIT_S )) || die "모터 채널이 ${WAIT_S} s 동안 안 비었다 — 크레인에 건 뒤 리모컨 L2+R2, 그다음 다시"
   echo "  … 크레인에 건 뒤 리모컨 L2+R2 를 누르면 이어 간다 ($((WAIT_S - SECONDS + T0)) s 남음 · Ctrl-C 로 그만)"

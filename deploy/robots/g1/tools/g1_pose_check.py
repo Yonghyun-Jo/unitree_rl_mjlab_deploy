@@ -65,7 +65,7 @@ def main():
         return 2
     far = far_joints([state[0].motor_state[i].q for i in range(29)])
     if far:
-        print("  🔴 기본자세에서 %d도 넘게 벗어난 관절 — 손으로 풀어 준다(이대로 f 금지):" % LIMIT_DEG)
+        print("  ⚠ 기본자세에서 %d도 넘게 벗어난 관절 (f 를 치면 이만큼 돈다):" % LIMIT_DEG)
         for name, now, fix in far:
             print("       %-10s 지금 %+5.0f도 → 기본 %+4.0f도" % (name, now, fix))
     else:
