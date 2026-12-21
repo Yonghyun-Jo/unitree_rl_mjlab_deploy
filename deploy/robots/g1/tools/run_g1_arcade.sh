@@ -18,6 +18,7 @@
 #   🔴 마커는 모든 관문(기동 전 검사 · 기동 로그 판정 · 중계)을 통과한 뒤에만 쓴다 — 거부된 기동은 마커를 남기지 않는다.
 #   창 ctrl 로 넘기는 환경 변수(있을 때만, 없으면 창에서 지움): G1_ARCADE_FAULT(시험 주입 — lo 에서만, 실기면 거부) ·
 #   G1_ARCADE_STATUS_SHM · G1_ARCADE_NAMES(중계에도 같은 경로를 준다) · G1_SAFETY_CSV.
+#   중계에만 쓰는 것: G1_HAND_IP(실기 기본 192.168.123.211 = Inspire 오른손 · off = 손 안 씀. lo 는 준 때만) — 붙기만으로는 손을 안 움직인다.
 #   (tmux 창은 이 스크립트가 아니라 tmux 서버의 환경을 받는다 — 그래서 필요한 것만 이 스크립트가 직접 넘긴다.)
 #   🔴 창 ctrl 의 G1_* 는 허용 목록만 남긴다: 이 스크립트가 넣는 G1_ARCADE · G1_ARCADE_BUNDLE · G1_POLICY_SLOT · G1_STATE_CSV +
 #   위 넷 중 넘긴 것. 그 밖 G1_*(실험용 덮어쓰기 G1_IMU_CAL_DEG · G1_FOOTZ_SRC · G1_OBS_CSV · G1_NO_RT · G1_DIAG_LOAD …)는 tmux
@@ -288,12 +289,17 @@ if [[ $RELAY -eq 1 ]]; then
   RELAY_ARGS=(--bind "$RELAY_BIND" --port "$RELAY_PORT")
   [[ -n "${G1_ARCADE_STATUS_SHM:-}" ]] && RELAY_ARGS+=(--status-shm "$G1_ARCADE_STATUS_SHM")
   [[ -n "${G1_ARCADE_NAMES:-}" ]] && RELAY_ARGS+=(--names "$G1_ARCADE_NAMES")
+  # 손(Inspire 오른손, arcade_hand.py): 실기(lo 아님)면 기본 주소로 켠다 — 손이 없는 로봇이면 «not connected» 로 남을 뿐이다. 끄기 = G1_HAND_IP=off
+  HAND_IP="${G1_HAND_IP:-$([[ "$NET" == lo ]] && echo off || echo 192.168.123.211)}"
+  [[ "$HAND_IP" == off || -f "$HERE/arcade_hand.py" ]] || die "손 모듈이 없다: $HERE/arcade_hand.py"
+  RELAY_ARGS+=(--hand "$HAND_IP")
 fi
 
 # 로그 폴더(마커는 관문을 다 통과한 뒤 맨 끝에 쓴다)
 LOGDIR="${G1_LOG_DIR:-$HOME/dyros_ws/piene_ws/g1_logs}"
 mkdir -p "$LOGDIR" || die "로그 폴더 $LOGDIR 를 못 만든다"
 LOGDIR="$(cd "$LOGDIR" && pwd)"
+[[ $RELAY -eq 1 ]] && RELAY_ARGS+=(--hand-grip-file "$LOGDIR/hand_grip.json")
 STAMP="$(date +%Y%m%d_%H%M%S)"; STARTED="$(date -Is)"   # 마커 이름 · started= = g1_ctrl 을 띄운 시각(마커를 쓰는 시각이 아니다)
 CTL_LOG="$LOGDIR/arcade_ctl_$STAMP.log"
 RELAY_LOG="$LOGDIR/arcade_relay_$STAMP.log"

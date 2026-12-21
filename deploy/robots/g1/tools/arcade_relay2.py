@@ -6,6 +6,7 @@
   - msgpack 바이너리 프레임. 처음 붙은 연결 = controller, 나머지 = viewer.
   - 의도 칸 seq 는 controller 의 intent 프레임 1 개당 +1(받을 때 바로 씀) — 중계 타이머는 칸을 쓰지 않는다(I6).
   - 시작 직후 events=0 — 브라우저 이벤트가 오기 전엔 이벤트 비트를 싣지 않는다(재기동해도 옛 이벤트 재생 없음).
+  - 손(--hand <ip>): 화면 단추 {"t":"hand"} 를 Inspire 손으로 보내고 state 에 손 상태를 싣는다(arcade_hand.py — 따로 도는 스레드, g1_ctrl 과 무관).
   - 50 Hz 루프(몰아쓰기 없음)는 상태 칸·logger 를 읽어 state 를 브로드캐스트한다. robot_stale = 상태 칸 tick 이 300 ms 안 바뀜.
 
 런타임 = logger 의 venv python(py3.8, websockets 12/13, msgpack). python 3.8 문법만 쓴다.
@@ -24,6 +25,7 @@ import time
 import msgpack
 import websockets
 
+import arcade_hand
 import arcade_intent_shm
 import arcade_status_shm
 
@@ -124,8 +126,10 @@ def _name(table, idx):
 class Relay:
     def __init__(self, bind="127.0.0.1", port=8711, intent_shm=arcade_intent_shm.SHM_PATH,
                  status_shm=arcade_status_shm.SHM_PATH, names_path=arcade_status_shm.NAMES_PATH,
-                 logger_url="ws://127.0.0.1:8700"):
+                 logger_url="ws://127.0.0.1:8700", hand=None):
         self.bind, self.port = bind, port
+        self.hand = hand                    # arcade_hand.HandLink | None(손 없음)
+        self.hand_note = ""                 # 마지막 손 단추를 못 받은 사유(다음 단추까지)
         self.intent_path, self.status_path, self.names_path = intent_shm, status_shm, names_path
         self.logger_url = logger_url
         self.clients = set()
@@ -152,6 +156,8 @@ class Relay:
         self.port = self._server.sockets[0].getsockname()[1]
         log.info("listening ws://%s:%d  intent=%s status=%s names=%s logger=%s", self.bind, self.port,
                  self.intent_path, self.status_path, self.names_path, self.logger_url)
+        if self.hand is not None:
+            self.hand.start()
         self._tasks = [asyncio.ensure_future(self._tick_loop()), asyncio.ensure_future(self._logger_loop())]
 
     async def stop(self):
@@ -171,6 +177,8 @@ class Relay:
                 await asyncio.wait_for(self._server.wait_closed(), 2.0)
             except Exception:
                 pass
+        if self.hand is not None:               # 손 자세는 그대로 — 소켓만 닫는다
+            self.hand.stop()
         # 종료: 서버를 닫은 뒤 축 0 프레임 한 번(이후 intent 는 _stopped 로 무시 — 이 프레임이 마지막 쓰기)
         self._write(0.0, 0.0, 0.0, 0, 0, 0)
         log.info("종료: 0 프레임 기록")
@@ -249,6 +257,9 @@ class Relay:
             if "id" in obj:
                 await c.ws.send(msgpack.packb({"t": "pong", "id": obj["id"]}))
             return
+        if typ == "hand":
+            self._on_hand(c, obj)
+            return
         if typ != "intent":
             self._rl.warn("bad", "bad frame (t=%r) from %s" % (typ, c.name()))
             return
@@ -286,6 +297,15 @@ class Relay:
                 bits = arcade_intent_shm.EVENT_BITS[it["ev"]]
                 age = it["ev_age_ms"] + int(round((time.monotonic() - recv_t) * 1000.0))
         self._write(it["fwd"], it["side"], it["turn"], it["run"], bits, age)
+
+    def _on_hand(self, c, obj):
+        if c is not self.controller:
+            self._rl.warn("hand", "viewer 의 손 단추 무시 %s" % c.name())
+            return
+        cmd = obj.get("cmd")
+        ok, why = (False, "no hand on this relay") if self.hand is None else self.hand.command(cmd)
+        self.hand_note = "" if ok else why
+        log.info("손 단추 %r — %s", cmd, "받음" if ok else "버림: " + why)
 
     def _write(self, fwd, side, turn, run, events, age):
         try:
@@ -398,7 +418,8 @@ class Relay:
         dec = self._decode(st)
         self._log_role(st, dec, stale)
         base = {"t": "state", "q": q, "quat": quat, "st": dec, "robot_stale": bool(stale),
-                "names_boot": boot, "dropped": self.dropped}
+                "names_boot": boot, "dropped": self.dropped,
+                "hand": None if self.hand is None else dict(self.hand.state(), note=self.hand_note)}
         for c in list(self.clients):
             base["controller"] = c is self.controller
             self._push(c, msgpack.packb(base))
@@ -444,6 +465,8 @@ def parse_args(argv=None):
     ap.add_argument("--status-shm", default=arcade_status_shm.SHM_PATH)
     ap.add_argument("--names", default=arcade_status_shm.NAMES_PATH)
     ap.add_argument("--logger", default="ws://127.0.0.1:8700")
+    ap.add_argument("--hand", default="off", help="Inspire 손 IP(예 192.168.123.211) · off = 손 없음(기본)")
+    ap.add_argument("--hand-grip-file", default=None, help="맞춘 쥐기 각도를 남길 JSON(다음 기동에 그 값으로)")
     return ap.parse_args(argv)
 
 
@@ -452,7 +475,8 @@ def main(argv=None):
     logging.basicConfig(level=logging.INFO, format="%(asctime)s [relay2] %(message)s", stream=sys.stderr)
 
     async def amain():
-        relay = Relay(a.bind, a.port, a.intent_shm, a.status_shm, a.names, a.logger)
+        hand = None if a.hand == "off" else arcade_hand.HandLink(a.hand, grip_file=a.hand_grip_file)
+        relay = Relay(a.bind, a.port, a.intent_shm, a.status_shm, a.names, a.logger, hand=hand)
         await relay.start()
         stop = asyncio.Event()
         loop = asyncio.get_event_loop()

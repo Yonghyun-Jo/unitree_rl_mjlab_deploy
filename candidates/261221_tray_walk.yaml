@@ -1,0 +1,21 @@
+# 쟁반 과제(컵 논문 두 번째 과제, 웨이터 자세 W3) 1단계 보행 · 달리기 — 아케이드 cup_walk 의 쟁반 갈래 후보. 12-21.
+# 사용자 12-21: «아케이드 … 인터페이스에 cup, 쟁반 task 로 해서 두갈래로 … 이제 곧 들어올 쟁반 task 도 지금과 똑같이 아케이드에서도 확인하고 실제 실험도 할 수 있게끔».
+# 1단계 = 쟁반 보상만(--safety none) → 예산 z 입력 없음 = 접기 없음. 🔴 물체를 지키는 학습(2단계)이 아직 아니다 — 갈래 · 화면 · 배선을 확인하는 첫 후보.
+# 261208 PLUMB 79k 슬롯과 같은 base · manifest · 명령 줄(cmd_line, obs 3009) — 학습 인자 차이는 cup_pos tray 와 안전 방법뿐(train_args 대조).
+# ONNX 는 com1 GPU 가 학습 중이어서 같은 명령에 --device cpu 를 붙여 미리 뽑았다. ACTIVE.yaml · config 기본 슬롯은 그대로.
+day: 261221
+candidates:
+  - alias: t1
+    label: trayw_rew_100k5
+    mjlab: ~/mjlab1.4/mjlab_g1_cupauto_walk
+    base: logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt
+    manifest: motions/g1_flow_specialists_c2.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      1: /home/piene/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-20_08-35-48_m1tray_rew_from93k5_10k/model_100500.pt
+    modes: [1]
+    min_swing: 0.08
+    summary: "쟁반 보행 · 달리기 1단계 100,500 — 쟁반 보상만, 물체 안전 학습 전"
+    watch: ["손바닥 위 판이 수평인가(W3 자세)", "방향을 바꾸거나 멈출 때 판 기울기", "달리기에서 물체 미끄러짐"]
+    note: "쟁반 1단계(쟁반 보상만, --safety none, cup_pos tray). run 2026-12-20_08-35-48_m1tray_rew_from93k5_10k(com3, cup_walk_base 7f083ba, 93,496 → 103,495)의 model_100500. 학습 sim(512 env · 20 s 창): 보행 추종 0.893 · 넘어짐 0 · θ_f 최댓값 중앙 27.5° · 19 cm 실패 31.4 % · 12 cm 4.8 % · μ 0.4 30.5 % | 달리기 0.981 · 30.3° · 44.3 · 4.1 · 42.0 %. 원장 = aiws mjlab_g1_motion/experiments/261219_tray_task_cone.md «12-20 18:40»."
