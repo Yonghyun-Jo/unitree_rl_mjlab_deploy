@@ -1,0 +1,21 @@
+# 쟁반 과제(컵 논문 두 번째 과제, 웨이터 자세 W3) 2단계 PLUMB 보행 · 달리기 101,000 — 아케이드 cup_walk 의 쟁반 갈래 후보. 12-22.
+# 사용자 12-22: «101,000 (지금까지 최선) … 이건 아케이드 실기에 넣어줄 수 있을까? (최대한 실기는 다양한 동작들을 넣어놔야함)».
+# 2단계 = 물체 안전 학습(원형 EFPPO, 위험 = 실효 중력 원뿔 20° + 쟁반 수평 35°). 예산 z 입력이 있어 z 1 을 첫 층 bias 로 접은 사본에서 내보낸다(최대 차 9.5e-7).
+# z 1 을 고른 까닭 = 학습 sim 에서 바깥 문제와 추종이 같고(보행 0.728 대 0.729 · 달리기 0.900 대 0.909) 26 cm 물체는 조금 더 지킨다(실패 3.7 대 5.3 · 5.1 대 8.8 %).
+# 1단계 슬롯(261221_t1_trayw_rew_100k5)과 같은 base · manifest · 명령 줄. ACTIVE.yaml · config 기본 슬롯은 그대로.
+day: 261222
+candidates:
+  - alias: t1
+    label: trayw_plumb_101k
+    mjlab: ~/mjlab1.4/mjlab_g1_cupauto_walk
+    base: logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt
+    manifest: motions/g1_flow_specialists_c2.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      1: /home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-21_07-37-17_m1ez_tray_cone20_lvl35_k6_z0-8_from100k5_10k_z1/model_101000.pt
+    modes: [1]
+    min_swing: 0.08
+    summary: "쟁반 보행 · 달리기 2단계 PLUMB 101,000 — 물체 안전 학습, z 1 고정"
+    watch: ["걷기 명령을 느리게 따라오는가(추종 0.73)", "방향을 바꾸거나 멈출 때 물체가 서 있는가", "1단계 100,500 보다 팔이 잔잔한가"]
+    note: "쟁반 2단계 PLUMB(efppo_z κ 6 · z 0 ~ 8 · 원뿔 20° + 수평 35° · 필터 없음), 배포 z 1 고정(접음). run 2026-12-21_07-37-17_m1ez_tray_cone20_lvl35_k6_z0-8_from100k5_10k(ahtcai, cup_walk_base 7f083ba, 1단계 100,500 → )의 model_101000(원본 md5 b71e3d21 · 접은 사본 f29f315f). 이 run 은 뒤로 갈수록 추종이 무너져 101,000 이 최선(12-21 22:51 멈춤). 학습 sim(512 시도/시험 · 시드 0 · z 1): 넘어짐 0 · 보행 추종 0.728 · 달리기 0.900 · 앞 10 s 성공 61.1 · 96.6 % · 20 s 창 실패 26 cm 3.7 · 5.1 % · 19 cm 0.5 · 0 % · 40 cm 58.6 · 82.9 % · μ 0.4 0 · 0 %(1단계 19 cm 31.0 · 44.8 %) · φ 최대 중앙 12.5 · 16.0° · 팔 최고 2.6 · 2.8 rad/s(1단계 6.2 · 6.6). 원장 = aiws mjlab_g1_motion/experiments/261219_tray_task_cone.md · 표 _cup_demo/tray_lvl35_261221/meas/wjz/table.md."
