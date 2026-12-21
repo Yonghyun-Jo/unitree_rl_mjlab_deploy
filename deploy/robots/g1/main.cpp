@@ -4,6 +4,7 @@
 #include "FSM/State_RLBase.h"
 #include "State_Mimic.h"
 #include "State_SuperMimic.h"
+#include "State_SysId.h"
 #include <atomic>
 #include <cmath>
 #include <mutex>
