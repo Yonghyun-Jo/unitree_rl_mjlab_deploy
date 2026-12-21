@@ -191,6 +191,9 @@ FSM:
     file: config/sysid/excite_v1.csv      # tools/sysid_excite_gen.py 가 생성
     amp_scale: 0.5                        # 첫 자세 기준 진폭 배율. 첫 시험 0.5 → 문제없으면 1.0 (환경변수 G1_SYSID_AMP 가 이긴다)
     ramp_s: 4.0
+    delay_s: 5.0                          # y 를 누른 뒤 시작까지 기다리는 시간 [s] (G1_SYSID_DELAY 가 이긴다)
+    run_s: 0                              # 재생 시간 [s], 0 = 궤적 전체. 팔만 = 62 · 다리 앞뒤까지 = 117 (G1_SYSID_RUN_S 가 이긴다)
+    end_hold_s: 2.0                       # 끝나고 첫 자세로 버티는 시간 → 그 뒤 스스로 감쇠(kp 0 · kd 3)
     err_abort: 0.9                        # 목표 − 실측 [rad] 이 넘으면 감쇠로 전환
     vel_abort: 12.0                       # 관절 속도 [rad/s]
 
