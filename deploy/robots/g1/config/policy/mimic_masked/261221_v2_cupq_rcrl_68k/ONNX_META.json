@@ -1,0 +1,68 @@
+{
+  "exported_at": "2026-12-21",
+  "slot": "261221_v2_cupq_rcrl_68k",
+  "trial": "v2",
+  "trial_day": "2026-12-21",
+  "summary": "논문 RCRL 컵 네발 기립 68,000 — 표 III ζ 0.005 무넘침 학습 DR 85.0 % · DR 없음 89.8 %, 기립 99.0 %",
+  "watch": [
+    "시뮬 전용",
+    "G 전에 스스로 일어서는가(네발 대기)",
+    "기기 C 흐름에서 땅 짚은 오른팔을 드는가"
+  ],
+  "note": "논문 RCRL 대조군(--safety rcrl · λ_max 3 · lr 3e-5 · critic 덧칸 · 수평 35° · 출렁임 ζ 0.005 고정), 예산 z 입력 없음. run 2026-12-17_19-33-36_m5rcrl_quad_lvl35_lmax3_lr3e-5_critaux_from61k5_19k_zfix005(cup_auto 580e397, palm 보상만 61,499 → 80,498)의 model_68000(md5 7435f358). 고르기 = 62,000 ~ 80,498 38 개 학습 DR 시드 0 → 상위 3 → 시드 0 ~ 3 묶음. 표 III 꼴(ζ 0.005): 기립 99.0 % · 기립 1.82 s · 기립 중 무넘침 학습 DR 85.0 ± 0.6 % · DR 없음 89.8 ± 0.7 % · 최대 ψ p50 · p99 40.0 · 64.1° · φ 9.6 · 18.7°. 같은 표 PLUMB(budget network) 76.7 / 89.5 · 상수 z 3 은 86.3 / 92.4. 원장 = aiws mjlab_g1_motion/experiments/261217_cup_rcrl_baseline.md «네발 — 고른 체크포인트 68,000».",
+  "staged_by": "deploy/scripts/stage_candidates.py",
+  "requires": [
+    "obs_contract",
+    "gait_mode_table",
+    "ref_foot_height_ref",
+    "gait_settle",
+    "gait_min_swing",
+    "safety_per_joint",
+    "mode_table",
+    "obs_contract_v2",
+    "mode5_driver",
+    "ground_safety",
+    "limb_z_obs",
+    "slot_fallback"
+  ],
+  "sampling_steps": "6",
+  "actor_hidden_dims": "[1024, 1024, 1024, 512]",
+  "obs_dim": "3006",
+  "obs_contract_version": "2",
+  "obs_contract": "base_ang_vel:3:10,projected_gravity:3:10,command:58:10,motion_root_ori_b:6:10,joint_pos:29:10,joint_vel:29:10,actions:29:10,base_vel:3:10,mask:8:10,foot_z:2:10,limb_z:4:10,mode5_cmd:53:10,preview_on:1:1,preview_k1:35:1,preview:700:1",
+  "flow_base_checkpoint": "logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt",
+  "mode1_ckpt": "none",
+  "mode1_run": "",
+  "mode1_launch_commit": "",
+  "mode1_launch_commit_inferred": false,
+  "mode2_ckpt": "none",
+  "mode3_ckpt": "none",
+  "manifest": "motions/g1_flow_specialists_c3_m6.yaml",
+  "deploy_min_swing": 0.0,
+  "gait_parity": {
+    "근거": "체크포인트 run 의 training_meta.json commit 에서 stage4_mode1_env_cfg.FOOT_GEN 을 읽어 대조",
+    "train_FOOT_GEN": {},
+    "min_swing": "mode1 없음 (한 skill 슬롯) — FOOT_GEN·min_swing 해당 없음"
+  },
+  "verify": {
+    "onnx_md5": "316cb83928c534de67fc5ecf72b92a8b",
+    "sim2sim_walk": "미실행 — 사용자가 확인",
+    "real_robot": "미실행"
+  },
+  "export_cmd": "cd /home/piene/mjlab1.4/mjlab_g1_final && /home/piene/.local/bin/uv run --no-sync --with onnxruntime==1.22.0 python -m mjlab_g1_motion.scripts.tools.export_multihead_onnx --flow-base-checkpoint logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt --manifest motions/g1_flow_specialists_c3_m6.yaml --head 5=/home/piene/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-17_19-33-36_m5rcrl_quad_lvl35_lmax3_lr3e-5_critaux_from61k5_19k_zfix005/model_68000.pt --sampling-steps 6 --out exported/261221_v2_cupq_rcrl_68k/policy.onnx",
+  "deployed": {
+    "status": "pending — stage_candidates --robot 또는 policy_slot push"
+  },
+  "export_commit": {
+    "head": null,
+    "note": "export 건너뜀 — 이미 있던 ONNX(메타 동일)를 썼다"
+  },
+  "heads": {
+    "5": "/home/piene/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-17_19-33-36_m5rcrl_quad_lvl35_lmax3_lr3e-5_critaux_from61k5_19k_zfix005/model_68000.pt"
+  },
+  "modes": [
+    5
+  ],
+  "mjlab_ws": "/home/piene/mjlab1.4/mjlab_g1_final",
+  "clips": 0
+}
