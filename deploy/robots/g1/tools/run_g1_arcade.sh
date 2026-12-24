@@ -30,7 +30,7 @@
 #   core · host) 중 g1_ctrl 보다 새것이 있음) · g1_ctrl 이 이미 돎(pgrep -x g1_ctrl) · lo 인데 unitree_mujoco 가 정확히 1 개가 아님 ·
 #   tmux 세션 g1_arcade 가 이미 있음 · --relay 인데 인터프리터가 없거나(websockets · msgpack import 실패) 포트 8711 을 누가 쓰는 중.
 # 기동 로그 다섯 줄 — ①②③⑤ 는 g1_ctrl 실행 로그에서 본 줄, ④ 는 빌드 캐시에서 읽은 줄(실행 로그가 아니다):
-#   ① [slot] G1_POLICY_SLOT='<슬롯>' ② [arcade] bundle=<묶음> … manifest md5 <md5> ③ Mimic_Masked 의 [safety] pos_clamp ON · qd_guard ON
+#   ① [slot] G1_POLICY_SLOT='<슬롯>' ② [arcade] bundle=<묶음> … manifest md5 <md5> ③ Mimic_Masked 의 [safety] pos_clamp(ON 또는 «전역 joint_target_clip OFF») · qd_guard ON
 #   (값이 ON 이어야 함) ④ [g1_controller] CMAKE_BUILD_TYPE = Release(build/CMakeCache.txt — 위 «낡음» 검사로 캐시 · 소스가 이 바이너리와
 #   맞는지 묶음, 바이너리 안의 빌드 커밋 문자열도 보인다) ⑤ [arcade] mlockall=ok — 실기(lo 가 아님)는 ok 가 아니면 🔴, lo 는 ⚠.
 #   + [rt] FSM 1kHz -> SCHED_FIFO 성공 줄 — 실기는 없거나 실패면 🔴(감시기의 «느린 틱 하나 ≈ 80 ms» 예산은 로봇 FIFO 전제), lo 는 ⚠ 참고.
@@ -107,7 +107,11 @@ judge_startup() {
   if [[ -n "$l_slot" ]]; then ok "① $l_slot"; else bad "① [slot] G1_POLICY_SLOT='$slot' 줄이 없다"; fi
   if [[ -n "$l_arc" && "$l_arc" == *"manifest md5 $md5"* ]]; then ok "② $l_arc"
   else bad "② [arcade] bundle=$bundle … manifest md5 $md5 줄이 없다${l_arc:+ (있는 줄: $l_arc)}"; fi
-  if [[ "$l_pc" == "[safety] pos_clamp ON"* ]]; then ok "③ $l_pc"; else bad "③ Mimic_Masked [safety] pos_clamp 가 ON 이 아니다: ${l_pc:-줄 없음}"; fi
+  # 12-24: 관절 목표 자르기는 전역 스위치(config.yaml safety.joint_target_clip, 기본 끔)가 정한다. 끔이면 pos_clamp OFF 가 정상이고
+  #   그 줄에 «전역 joint_target_clip OFF» 가 찍힌다. 스위치 없이 pos_clamp 만 꺼진 슬롯은 여전히 거부한다.
+  if [[ "$l_pc" == "[safety] pos_clamp ON"* ]]; then ok "③ $l_pc"
+  elif [[ "$l_pc" == "[safety] pos_clamp OFF"*"전역 joint_target_clip OFF"* ]]; then ok "③ $l_pc"
+  else bad "③ Mimic_Masked [safety] pos_clamp 가 ON 도 «전역 joint_target_clip OFF» 도 아니다: ${l_pc:-줄 없음}"; fi
   if [[ "$l_qd" == "[safety] qd_guard ON"* ]]; then ok "③ $l_qd"; else bad "③ Mimic_Masked [safety] qd_guard 가 ON 이 아니다: ${l_qd:-줄 없음}"; fi
   if [[ "$BUILD_TYPE" == Release && -z "$BUILD_STALE" ]]; then
     ok "④ (빌드 캐시 — 실행 로그 아님) [g1_controller] CMAKE_BUILD_TYPE = Release · build/CMakeCache.txt · 캐시 · 컴파일 소스가 g1_ctrl 보다 새것 없음 · $BUILD_NOTE"

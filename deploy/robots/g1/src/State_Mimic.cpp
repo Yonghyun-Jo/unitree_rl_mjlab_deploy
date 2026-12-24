@@ -20,6 +20,7 @@
 #include "isaaclab/envs/mdp/actions/joint_actions.h"
 #if G1_HAVE_ARCADE
 #include "ArcadeLink.h"            // 아케이드 경로(G1_ARCADE=1): 의도 칸 → core → q_des · 아케이드 상태 칸 (판정 = ArcadeGate.h)
+#include "arcade/joint_target_clip.h"  // 코어의 관절 목표 자르기 전역 스위치 — config.yaml safety.joint_target_clip 을 그대로 넘긴다
 #include "ArcadeLogMailbox.h"      // 정책 스레드 → 로그 스레드 한 칸 우편함(1 Hz 로그는 정책 스레드 밖)
 #include "ArcadeWatchdog.h"        // 밀린 틱 몰아치기 금지 · 정책 멈춤/추론 실패 감시(FSM 1 kHz 검사 → Passive)
 #endif
@@ -2437,6 +2438,9 @@ void State_Mimic::arcade_open_()
                          rd.joint_stiffness.size(), rd.joint_damping.size());
         die_startup();
     }
+    // 꾸러미를 읽기 전에: 코어도 제어기와 같은 스위치를 쓴다(끔 = 꾸러미의 action.clip · pos_clamp 를 쓰지 않는다)
+    arcade::set_joint_target_clip(js_joint_target_clip_);
+    spdlog::info("[arcade] joint_target_clip {} (config.yaml safety.joint_target_clip)", js_joint_target_clip_ ? "ON" : "OFF");
     g1::ArcadeLink::OpenArgs a;
     const char* bundle = std::getenv("G1_ARCADE_BUNDLE");
     a.bundle_dir = bundle ? bundle : "";
