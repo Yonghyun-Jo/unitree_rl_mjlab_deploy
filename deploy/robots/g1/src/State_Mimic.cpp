@@ -1030,6 +1030,19 @@ State_Mimic::State_Mimic(int state_mode, std::string state_string)
     }
 
     auto dcfg = YAML::LoadFile(policy_dir / "params" / "deploy.yaml");
+    // 관절 목표 자르기 전역 스위치(config.yaml `safety.joint_target_clip`, 2026-12-24 기본 끔).
+    //   슬롯의 `actions.JointPositionAction.clip`(L1 1차) 과 `safety.enable_pos_clamp`(L1 2차) 는 목표 q_des 를 기계 한계로
+    //   자른다. 학습(mjlab)에는 이 자르기가 없어(토크-속도 포락만) 정책이 한계 밖 목표를 토크 명령처럼 쓴다 — 자르면
+    //   학습과 다른 동작이 된다(쟁반 점프 상승 17 → 11 ~ 13 cm). Unitree 원본 G1 설정도 `clip: null`.
+    //   끔 = 슬롯에 값이 있어도 자르지 않는다. 켬(true) = 슬롯 값대로(옛 동작).
+    js_joint_target_clip_ = false;
+    try {
+        const YAML::Node gs = param::config["safety"];
+        if (gs && gs.IsMap() && gs["joint_target_clip"]) js_joint_target_clip_ = gs["joint_target_clip"].as<bool>();
+    } catch (const std::exception& e) { spdlog::warn("[safety] joint_target_clip parse err -> OFF: {}", e.what()); }
+    if (!js_joint_target_clip_ && dcfg["actions"] && dcfg["actions"]["JointPositionAction"])
+        dcfg["actions"]["JointPositionAction"]["clip"] = YAML::Node();   // Null = action manager 가 자르지 않는다
+    spdlog::info("[safety] joint_target_clip {} (config.yaml safety.joint_target_clip)", js_joint_target_clip_ ? "ON" : "OFF");
     // 🔴 config 계약: 이 슬롯이 요구하는 C++ 기능을 이 바이너리가 아는가.
     //    yaml 파서는 «모르는 키를 그냥 지나친다» — 그래서 옛 바이너리로 새 슬롯을 돌리면
     //    에러 없이 옛 거동이 나온다(2026-08-26 gait table/cadence/turn_asym 이 그럴 뻔했다).
@@ -1409,8 +1422,9 @@ void State_Mimic::load_safety_cfg(const YAML::Node& s)
                 return;
             }
         }
-        js_enable_pos_clamp_ = s["enable_pos_clamp"] && s["enable_pos_clamp"].as<bool>();
-        spdlog::info("[safety] pos_clamp {} (mechanical limits loaded)", js_enable_pos_clamp_?"ON":"OFF");
+        js_enable_pos_clamp_ = js_joint_target_clip_ && s["enable_pos_clamp"] && s["enable_pos_clamp"].as<bool>();
+        spdlog::info("[safety] pos_clamp {} (mechanical limits loaded{})", js_enable_pos_clamp_?"ON":"OFF",
+                     js_joint_target_clip_ ? "" : " · 전역 joint_target_clip OFF");
     } catch (const std::exception& e) {
         js_enable_pos_clamp_ = false;
         spdlog::warn("[safety] parse error -> clamp disabled: {}", e.what());

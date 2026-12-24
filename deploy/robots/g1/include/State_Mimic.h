@@ -83,6 +83,7 @@ private:
     // ── deploy 안전층 config/state (JointSafety.h) ──
     void load_safety_cfg(const YAML::Node& s);
     bool  js_enable_pos_clamp_ = false;
+    bool  js_joint_target_clip_ = false;   // config.yaml safety.joint_target_clip — 끔이면 action.clip · pos_clamp 둘 다 안 쓴다
     std::array<float,29> js_pos_lo_{}, js_pos_hi_{};
 
     // L2: 관절 속도 rate-limit (gated, 기본 off)

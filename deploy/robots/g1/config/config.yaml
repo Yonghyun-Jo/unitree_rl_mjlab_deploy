@@ -206,6 +206,13 @@ FSM:
 #   · 그래도 시험해 보려면 **하네스 + 환경변수로 절반부터**(config 는 손대지 않는다):
 #       G1_IMU_CAL_DEG="-2.11,0" ./tools/run_g1_with_gui.sh eth0 --policy v1 --dump
 #     판정: 뒤로 기움·잔발이 **줄면** 편향이 맞았던 것, **늘면** 즉시 중단(자세 가설이 맞은 것).
+# 관절 목표 자르기 전역 스위치 (2026-12-24 사용자 결정: 끔).
+#   false = Mimic_Masked 슬롯의 action clip · pos_clamp 를 쓰지 않는다(학습 · Unitree 원본과 같다).
+#   true  = 슬롯 값대로 기계 한계로 자른다(옛 동작).
+#   남는 안전층: qd_guard(측정 관절 속도 crit → Passive) · 기울기 57.3° → Passive · 출력 NaN 홀드 · E-stop.
+safety:
+  joint_target_clip: false
+
 imu_cal:
   pitch_deg: 0.0
   roll_deg:  0.0
