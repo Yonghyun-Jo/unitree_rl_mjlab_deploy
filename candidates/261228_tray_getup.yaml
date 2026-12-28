@@ -1,10 +1,12 @@
 # 쟁반 과제(컵 논문 두 번째 과제, 웨이터 자세 W3) 2단계 기립 여섯 — 아케이드 cup(누움 K) · cup_quad(네발 K) 의 쟁반 갈래 후보. 12-28.
 # 사용자 12-28: «쟁반 task 를 괜찮은 것들로 20도 10도 15도 준비되있는대로 PLUMB 와 RCRL 만 넣고 싶은데» → 목록 뒤 «전부 넣어줘 (뭐가 잘될지 모름)».
 # 계열 = 쟁반 기울기 벌점(tiltg20w10)을 통일한 뒤의 2단계 학습(논문 표 tab:results 의 쟁반 칸). 고른 반복 = Paper_write/RAL_cup_safety/results/RUN_INDEX.md «고른 체크포인트».
-# PLUMB(efppo_z) = 예산 z 를 첫 층 bias 로 접은 사본(_cup_demo/efz_fold/…_z<값>, 최대 차 4.8e-7). 누운 기립 z 1 · 네발 20° z 3 · 네발 15° z 5.
+# PLUMB(efppo_z) = 예산 z 를 첫 층 bias 로 접은 사본(_cup_demo/efz_fold/…_z<값>, 최대 차 4.8e-7). 누운 기립 z 1 · 네발 20° z 5 · 네발 15° z 5.
 #   네발의 z 는 아케이드 헤드리스(12-28)로 골랐다 — K 뒤 G 전 골반 높이(2 s 대기 끝) · G 뒤 높이:
-#     20° 77,999: z 0 0.65 m(G 전 일어남) · z 1 0.65 m → G 뒤 0.61 m 에 멈춤 · z 3 0.39 → 0.76 m · z 5 0.40 → 0.76 m  → z 3
+#     20° 77,999: z 0 0.65 m(G 전 일어남) · z 1 0.65 m → G 뒤 0.61 m 에 멈춤 · z 3 0.39 → 0.76 m · z 5 0.40 → 0.76 m  → 처음엔 z 3(슬롯 261228_t3_trayq_plumb20_78k_z3, 남김)
+#       → 🔴 2B sim2sim(g1_ctrl, 쟁반 질량 없음, K → G 7 s 대기)에서 z 3 은 K 뒤 약 5.5 s 에 스스로 일어나 0.64 m 에 멈췄다. z 5 는 G 까지 기다렸다가 0.76 m 로 선다 → z 5
 #     15° 72,000: z 1 0.64 m · z 3 0.58 m(일찍 일어남) · z 5 0.38 → 0.76 m · z 8 0.39 → 0.75 m(19 cm 물체 넘어짐)  → z 5
+#       → 🔴 2B sim2sim 에서 z 5 는 일어선 뒤 넘어져 bad_orientation 트립(59.1°) · z 8 도 Passive. 15° 는 2B 를 통과한 z 가 없다(실기 주의).
 #     누운 82,499 는 z 0 · 1 · 3 이 같은 거동(G 뒤 3.5 ~ 4 s 에 섬) → z 1.
 #   🔴 RUN_INDEX 의 수치는 예산을 매 스텝 푸는 조건(budget network)이다. 고정 z 판을 학습 sim 에서 따로 재지는 않았다.
 # RCRL(--safety rcrl) = 예산 z 입력 없음 → 접기 없이 원본 체크포인트를 head 로(critic 덧칸은 critic 만, actor 입력 그대로).
@@ -38,18 +40,18 @@ candidates:
     watch: ["시뮬 전용", "12 cm 물체만(19 cm 8.9 %)", "PLUMB 82,499 대비 판 기울기"]
     note: "쟁반 2단계 RCRL(--safety rcrl · λ_max 3 · lr 3e-5 · critic 덧칸 · 원뿔 20° + 수평 35° · tiltg20w10), 예산 z 입력 없음. run 2026-12-23_02-17-28_m5rcrl_tray_cone20_lvl35_tiltg20w10_lmax3_lr3e-5_critaux_from72k5_10k(ahtcai, 72,500 → 82,499)의 model_80500(md5 bdc65094). 학습 sim(DR · 학습 시드 하나): 기립 94.3 % · 물체 온전 12 cm 85.3 · 19 cm 8.9 · 26 cm 0 · 40 cm 0 %. 원장 = RUN_INDEX.md."
   - alias: t3
-    label: trayq_plumb20_78k_z3
+    label: trayq_plumb20_78k_z5
     mjlab: ~/mjlab1.4/mjlab_g1_final
     base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
     manifest: motions/g1_flow_specialists_c3_m6.yaml
     sampling_steps: 6
     template_slot: 260922_dev_v5_m45
     heads:
-      5: /home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-23_02-05-17_m5ez_tray_quad_cone20_lvl35_tiltg20w10_k6_z0-8_from68k_10k_z3/model_77999.pt
+      5: /home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-23_02-05-17_m5ez_tray_quad_cone20_lvl35_tiltg20w10_k6_z0-8_from68k_10k_z5/model_77999.pt
     modes: [5]
-    summary: "쟁반 네발 기립 PLUMB 원뿔 20° 77,999 — 물체 안전 학습, z 3 고정"
+    summary: "쟁반 네발 기립 PLUMB 원뿔 20° 77,999 — 물체 안전 학습, z 5 고정"
     watch: ["시뮬 전용", "G 전에 스스로 일어서는가(네발 대기)", "기립 중 19 cm 물체"]
-    note: "쟁반 2단계 PLUMB(efppo_z κ 6 · z 0 ~ 8 · 원뿔 20° + 수평 35° · tiltg20w10), 배포 z 3 고정(접음 — z 1 은 G 전에 스스로 일어나 반쯤 선 채 멈춘다). run 2026-12-23_02-05-17_m5ez_tray_quad_cone20_lvl35_tiltg20w10_k6_z0-8_from68k_10k(ahtcai, 68,000 → 77,999)의 model_77999(원본 md5 318a5e4f). 학습 sim(DR · budget network · 학습 시드 하나): 기립 98.8 % · 물체 온전 12 cm 97.7 · 19 cm 85.5 · 26 cm 46.3 · 40 cm 4.8 %. 원장 = RUN_INDEX.md."
+    note: "쟁반 2단계 PLUMB(efppo_z κ 6 · z 0 ~ 8 · 원뿔 20° + 수평 35° · tiltg20w10), 배포 z 5 고정(접음 — z 1 은 G 전에 스스로 일어나고, z 3 도 2B sim2sim 에서 K 뒤 5.5 s 에 일어난다). run 2026-12-23_02-05-17_m5ez_tray_quad_cone20_lvl35_tiltg20w10_k6_z0-8_from68k_10k(ahtcai, 68,000 → 77,999)의 model_77999(원본 md5 318a5e4f). 학습 sim(DR · budget network · 학습 시드 하나): 기립 98.8 % · 물체 온전 12 cm 97.7 · 19 cm 85.5 · 26 cm 46.3 · 40 cm 4.8 %. 원장 = RUN_INDEX.md."
   - alias: t4
     label: trayq_rcrl20_77k
     mjlab: ~/mjlab1.4/mjlab_g1_final
