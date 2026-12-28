@@ -1,0 +1,88 @@
+{
+  "exported_at": "2026-12-28",
+  "slot": "261228_t1_trayw_plumb20_106k",
+  "trial": "t1",
+  "trial_day": "2026-12-28",
+  "summary": "쟁반 보행 · 달리기 PLUMB 원뿔 20° 106,000 — 물체 안전 학습, z 1 고정",
+  "watch": [
+    "멈추거나 방향을 바꿀 때 19 cm 물체",
+    "걷기 명령 추종(학습 sim 0.91)",
+    "101,000(옛 계열) 대비 팔 흔들림"
+  ],
+  "note": "쟁반 2단계 PLUMB(efppo_z κ 6 · z 0 ~ 8 · 원뿔 20° + 수평 35° · tiltg20w10 · 잡음 상한 0.1), 배포 z 1 고정(접음). run 2026-12-23_11-05-01_m1ez_tray_cone20_lvl35_std01_tiltg20w10_k6_z0-8_from105k5_10k(cup_walk_base 7f91f91, 105,500 → 115,498)의 model_106000(원본 md5 9e3f09c1). 학습 sim(DR · budget network · 학습 시드 하나) 걷기 / 달리기: 성공 94.8 / 100 % · 추종 0.91 · 물체 온전 12 cm 100 / 100 · 19 cm 95.9 / 95.3 · 26 cm 76.4 / 73.8 · 40 cm 18.9 / 10.3 %. 원장 = RUN_INDEX.md · aiws mjlab_g1_motion/experiments/261219_tray_task_cone.md.",
+  "staged_by": "deploy/scripts/stage_candidates.py",
+  "requires": [
+    "obs_contract",
+    "gait_mode_table",
+    "ref_foot_height_ref",
+    "gait_settle",
+    "gait_min_swing",
+    "safety_per_joint",
+    "mode_table",
+    "obs_contract_v2",
+    "mode5_driver",
+    "ground_safety",
+    "limb_z_obs",
+    "cmd_line"
+  ],
+  "sampling_steps": "6",
+  "actor_hidden_dims": "[1024, 1024, 1024, 512]",
+  "obs_dim": "3009",
+  "obs_contract_version": "2",
+  "obs_contract": "base_ang_vel:3:10,projected_gravity:3:10,command:58:10,motion_root_ori_b:6:10,joint_pos:29:10,joint_vel:29:10,actions:29:10,base_vel:3:10,mask:8:10,foot_z:2:10,limb_z:4:10,mode5_cmd:53:10,preview_on:1:1,preview_k1:35:1,preview:700:1,cmd_preview:3:1",
+  "flow_base_checkpoint": "logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt",
+  "mode1_ckpt": "/home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-23_11-05-01_m1ez_tray_cone20_lvl35_std01_tiltg20w10_k6_z0-8_from105k5_10k_z1/model_106000.pt",
+  "mode1_run": "2026-12-23_11-05-01_m1ez_tray_cone20_lvl35_std01_tiltg20w10_k6_z0-8_from105k5_10k_z1",
+  "mode1_launch_commit": "7f91f91bf72564a3047cc44c8795646c47f88672",
+  "mode1_launch_commit_inferred": false,
+  "mode2_ckpt": "none",
+  "mode3_ckpt": "none",
+  "manifest": "motions/g1_flow_specialists_c2.yaml",
+  "deploy_min_swing": 0.08,
+  "gait_parity": {
+    "근거": "체크포인트 run 의 training_meta.json commit 에서 stage4_mode1_env_cfg.FOOT_GEN 을 읽어 대조",
+    "train_FOOT_GEN": {
+      "cadence_scale": 1.15,
+      "settle_eff": 0.15,
+      "settle_phase": 0.07,
+      "turn_k": 0.3,
+      "stance_z": 0.066,
+      "settle_steps": {
+        "1": 100.0
+      },
+      "min_swing": {
+        "1": 0.08
+      }
+    },
+    "min_swing": "학습 FOOT_GEN.min_swing[1] = 0.08 -> 동일 (train ≡ deploy)"
+  },
+  "verify": {
+    "onnx_vs_torch": "max|Δ| = 6.437e-06 (tol 0.0001) OK · modes 1",
+    "graph": "그래프 검증 OK — GEMM 45 = enc 4 + motion 2 + actor 5×6 + heads 9",
+    "obs_contract_sum": "obs 계약 16항 합=3009 == obs 3009  OK",
+    "mask_slice": "mask slice (1672, 1680) == env.command_mask()  OK",
+    "heads_pairing": [
+      "head mode1: base 짝 OK — 정책 쪽 비트 동일, critic 만 다른 판 (keep_139499_criticlimb_cup.pt) · cmd_mode 1 (2026-12-23_11-05-01_m1ez_tray_cone20_lvl35_std01_tiltg20w10_k6_z0-8_from105k5_10k_z1)"
+    ],
+    "onnx_md5": "f0ad90ac2584e3fdaf79214cf8819d52",
+    "sim2sim_walk": "미실행 — 사용자가 확인",
+    "real_robot": "미실행"
+  },
+  "export_cmd": "cd /home/piene/mjlab1.4/mjlab_g1_cupauto_walk && /home/piene/.local/bin/uv run --no-sync --with onnxruntime==1.22.0 python -m mjlab_g1_motion.scripts.tools.export_multihead_onnx --flow-base-checkpoint logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt --manifest motions/g1_flow_specialists_c2.yaml --head 1=/home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-23_11-05-01_m1ez_tray_cone20_lvl35_std01_tiltg20w10_k6_z0-8_from105k5_10k_z1/model_106000.pt --sampling-steps 6 --out exported/261228_t1_trayw_plumb20_106k/policy.onnx",
+  "deployed": {
+    "status": "pending — stage_candidates --robot 또는 policy_slot push"
+  },
+  "export_commit": {
+    "head": "9e9d841ccb79ab2d507667c318b9b07ec01846bb",
+    "dirty": [],
+    "at": "2026-12-28T10:16:09"
+  },
+  "heads": {
+    "1": "/home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-23_11-05-01_m1ez_tray_cone20_lvl35_std01_tiltg20w10_k6_z0-8_from105k5_10k_z1/model_106000.pt"
+  },
+  "modes": [
+    1
+  ],
+  "mjlab_ws": "/home/piene/mjlab1.4/mjlab_g1_cupauto_walk",
+  "clips": 0
+}
