@@ -1,0 +1,23 @@
+# 누움 컵 기립 — 전신 생성기로 배운 PLUMB 72,000. 아케이드 cup(누움 K) 후보 · 실기 비교용(논문에는 쓰지 않음). 12-29.
+# 사용자 12-29: «우선 이 학습 policy는 아케이드 실기 세팅해줄 수 있을까? 실기에서 테스트해보려고 해».
+# head = 예산 z 0 을 residual_actor.0 bias 로 접은 사본. z 는 아케이드 헤드리스(12-29)로 골랐다 — 누워 기다리는 동안의 컵 기울기가 z 를 따라 커진다
+#   (컵이 들어온 직후 ψ: z 0 28° · z 1 29° · z 2 30° · z 4 36° · z 6 48° · z 8 63°, 넘침 각 48.5°). z 4 는 기립 중 16/16 넘침 · 선 뒤 5 m 걸어 나감.
+#   z 0(시드 6, 장면 none / joints): 컵 넣고 1 s 뒤 G = 기립 중 넘침 0/6 · 0/6, 7 s 뒤 G = 4/6 · 2/6. 선 뒤 10 s 까지는 6/6 · 4/6 넘침.
+#   원본은 읽기만 했다. 생성기는 학습 보상에만 쓰여 ONNX 입출력은 지난 cup5 슬롯과 같다.
+# 버튼 표 = 컵 판(cup) — 학습 인자가 cup5_plumb_78k 와 생성기 파일 말고는 같다. 눕지 않는 정책: 숫자 3 → K → 컵 → G.
+# ACTIVE.yaml · config 기본 슬롯은 그대로(아케이드 후보 전용).
+day: 261229
+candidates:
+  - alias: v1
+    label: cup5_fullgen_72k_z0
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: /home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-27_11-24-52_m5ez_abl_fullgen_notask_lvl35_k6_z0-8_from59k5_20k_zfix005_z0/model_72000.pt
+    modes: [5]
+    summary: "전신 생성기 컵 기립 PLUMB 72,000(z 0 접음) — 주 방법과 일어서는 동작 비교"
+    watch: ["누운 자세에서 상체를 먼저 일으키는 동작이 나오나", "선 뒤 걸어 나가는 거리", "컵을 넣고 오래 기다리지 않기(대기 중 컵이 점점 기운다)"]
+    note: "run 2026-12-27_11-24-52_m5ez_abl_fullgen_notask_lvl35_k6_z0-8_from59k5_20k_zfix005(ahtcai, 59,500 → 79,499, 출렁임 ζ 0.005 학습)의 model_72000(원본 md5 55ed9017). 학습 sim(학습 DR · 기립 중 무넘침 ζ 0.005): z 0 = 기립 100 % · 96.6 %, z 4 = 기립 100 % · 96.2 %(4 시드). 학습 한 번. 원장 = aiws mjlab_g1_motion/experiments/261201_cup_gen_ablation.md 12-29 절."
