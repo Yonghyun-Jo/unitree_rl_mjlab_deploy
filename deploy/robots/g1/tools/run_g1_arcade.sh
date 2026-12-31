@@ -5,12 +5,13 @@
 #   sim2sim(com1):  ./run_g1_arcade.sh lo   --bundle <묶음 폴더> --slot <walk 슬롯> [--relay]   (unitree_mujoco 를 먼저 정확히 1 개)
 #   실기(로봇):     ./run_g1_arcade.sh eth0 --bundle <묶음 폴더> --slot 261009_v1_schedobs_stepw12_27k5 --relay
 #   그 다음:  tmux attach -t g1_arcade → 창 ctrl 에서 f → m (FSM 키는 사람이 친다) · 브라우저 ?mode=real2&relay=ws://<bind>:8711
-#   멈추기:   창 ctrl 에서 p(Passive) → Ctrl-C. 끝난 창은 남겨 둔다(로그를 읽게) — 정리는 tmux kill-session -t g1_arcade
+#   멈추기:   창 ctrl 에서 p(Passive) → Ctrl-C. 끝난 창은 남겨 둔다(로그를 읽게) — 정리는 g1_ctrl 이 끝난 뒤에만 tmux kill-session -t g1_arcade
+#             🔴 g1_ctrl 이 도는 채로 kill-session 을 하면 창만 지워지고 g1_ctrl 은 혼자 남는다(HUP 으로 안 끝난다) → 다음 기동이 거부된다
 #
 # 옵션
 #   --relay              중계 v2 를 창 relay 에 띄운다. 인터프리터 = 환경 변수 G1_ARCADE_RELAY_PY
 #                        (기본 ~/dyros_ws/piene_ws/piene_g1_logger/.venv/bin/python — 로봇 logger venv: websockets · msgpack)
-#   --relay-bind <addr>  중계 bind 주소(기본: lo = 127.0.0.1 · 그 밖 = 192.168.3.2 — 노트북 브라우저가 닿는 로봇 주소)
+#   --relay-bind <addr>  중계 bind 주소(기본: lo = 127.0.0.1 · 그 밖 = 이 로봇의 wlan0 주소, 없으면 192.168.3.2 — 노트북 브라우저가 닿는 로봇 주소)
 #   --state-csv <path>   G1_STATE_CSV 를 이 경로로(기본 = <로그 폴더>/arcade_state_<시각>.csv — 쓰는 동안 .part, g1_ctrl 이 끝나면
 #                        .csv 로 바꾼다: 로봇 로그 자동 회수는 *.csv 를 가져가며 지우므로 쓰는 중인 파일은 .csv 가 아니어야 한다)
 #   로그 폴더 = G1_LOG_DIR(기본 ~/dyros_ws/piene_ws/g1_logs): arcade_ctl_<시각>.log(창 ctrl 출력) · arcade_relay_<시각>.log(창 relay 출력)
@@ -34,10 +35,12 @@
 #   (값이 ON 이어야 함) ④ [g1_controller] CMAKE_BUILD_TYPE = Release(build/CMakeCache.txt — 위 «낡음» 검사로 캐시 · 소스가 이 바이너리와
 #   맞는지 묶음, 바이너리 안의 빌드 커밋 문자열도 보인다) ⑤ [arcade] mlockall=ok — 실기(lo 가 아님)는 ok 가 아니면 🔴, lo 는 ⚠.
 #   + [rt] FSM 1kHz -> SCHED_FIFO 성공 줄 — 실기는 없거나 실패면 🔴(감시기의 «느린 틱 하나 ≈ 80 ms» 예산은 로봇 FIFO 전제), lo 는 ⚠ 참고.
-#   🔴 가 하나라도 있으면 끝 코드 1 · 중계 안 띄움 · 마커 안 씀(g1_ctrl 은 Passive 로 떠 있다 — 사람이 보고 끈다).
+#   🔴 가 하나라도 있으면 끝 코드 1 · 중계 안 띄움 · 마커 안 씀. 이때 이 스크립트가 방금 띄운 g1_ctrl(Passive — f 를 친 적 없다)은
+#   창 ctrl 에 Ctrl-C 를 보내 스스로 끈다(중계가 못 떴을 때도 같다). 창은 로그를 읽게 남긴다.
 # 중계는 «이 창에서 띄운 그 pid» 가 :8711 LISTEN 소켓을 쥐었을 때만 떴다고 본다(/proc/net/tcp 의 inode ↔ /proc/<pid>/fd).
 # 판정만 다시(시험용 · 아무것도 띄우지 않음): ./run_g1_arcade.sh __judge <net> <창 ctrl 로그> <슬롯> <묶음 폴더> <manifest md5>
-# 🔴 이 스크립트는 로봇을 움직이지 않는다(g1_ctrl 은 Passive 로 뜨고 f · m 은 사람이 친다). 남의 프로세스는 죽이지 않는다(거부만).
+# 🔴 이 스크립트는 로봇을 움직이지 않는다(g1_ctrl 은 Passive 로 뜨고 f · m 은 사람이 친다). 남의 프로세스는 죽이지 않는다(거부만) —
+#   끄는 것은 이 실행이 방금 띄워 🔴 판정을 받은 창 ctrl 의 g1_ctrl 하나뿐이다.
 set -u -o pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -142,6 +145,46 @@ port_listening() {  # port_listening <port> — 누구든 LISTEN 중인가
   awk -v p=":$(printf '%04X' "$1")" 'substr($2, length($2) - 4) == p && $4 == "0A" { f = 1 } END { exit !f }' /proc/net/tcp /proc/net/tcp6 2>/dev/null
 }
 
+# 중계 bind 기본값 — default_bind <net>: lo = 127.0.0.1 · 그 밖 = 이 로봇의 wlan0 주소(로봇마다 다르다), 없으면 192.168.3.2
+default_bind() {
+  local a=""
+  if [[ "$1" == lo ]]; then echo 127.0.0.1; return; fi
+  a="$(ip -4 -o addr show wlan0 2>/dev/null | awk '{ for (i = 1; i < NF; i++) if ($i == "inet") { split($(i + 1), p, "/"); print p[1]; exit } }')"
+  echo "${a:-192.168.3.2}"
+}
+# 이미 도는 g1_ctrl 을 만났을 때 할 일 — busy_hint <세션 있음 0|1> <pid 들>
+busy_hint() {
+  if [[ "$1" == 1 ]]; then
+    echo "g1_ctrl 이 이미 떠 있다(PID $2) — 두 제어기는 정책과 무관하게 발산한다. 쓰는 중이면 이 줄을 다시 치지 말고 tmux attach -t $SESSION · 끝낼 거면 그 창 ctrl 에서 p → Ctrl-C 뒤 다시"
+  else
+    echo "g1_ctrl 이 이미 떠 있다(PID $2) — 창(tmux 세션 $SESSION) 없이 혼자 남은 제어기다(도는 중에 창만 지워졌다). 로봇이 Passive(힘 빠짐)인지 본 뒤 끈다:  pkill -x g1_ctrl  → 그다음 다시"
+  fi
+}
+pane_alive() { [[ "$(tmux list-panes -t "$SESSION:$1" -F '#{pane_dead}' 2>/dev/null)" == 0 ]]; }
+# 창 ctrl 의 g1_ctrl 을 끈다 — stop_ctrl <초>: Ctrl-C 를 보내고 창이 끝날 때까지 기다린다. 0 = 끝남 · 1 = 창이 없거나 안 끝남
+stop_ctrl() {
+  local i n=$(( ${1:-5} * 10 ))
+  tmux has-session -t "=$SESSION" 2>/dev/null || return 1
+  pane_alive ctrl || return 0
+  tmux send-keys -t "$SESSION:ctrl" C-c 2>/dev/null || return 1
+  for ((i = 0; i < n; i++)); do pane_alive ctrl || return 0; sleep 0.1; done
+  return 1
+}
+# 🔴 로 끝난 기동의 뒷정리 문구 — 방금 띄운 g1_ctrl(Passive)을 끄고 다음 할 일을 말한다
+stop_after_red() {
+  local was="방금 띄운 g1_ctrl(Passive)은 껐다"
+  pane_alive ctrl || was="g1_ctrl 은 이미 끝나 있다"
+  if stop_ctrl 5; then
+    echo "[run]    $was. 창 출력: tmux attach -t $SESSION · 위 🔴 를 고친 뒤: tmux kill-session -t $SESSION → 다시"
+  else
+    echo "[run]    ⚠ g1_ctrl 을 끄지 못했다 — tmux attach -t $SESSION → 창 ctrl 에서 Ctrl-C. 정리는 g1_ctrl 이 끝난 뒤에만: tmux kill-session -t $SESSION"
+  fi
+}
+
+if [[ "${1:-}" == "__default_bind" ]]; then default_bind "${2:-}"; exit 0; fi
+if [[ "${1:-}" == "__busy_hint" ]]; then busy_hint "${2:-0}" "${3:-}"; exit 0; fi
+if [[ "${1:-}" == "__stop_ctrl" ]]; then stop_ctrl "${2:-5}"; exit $?; fi
+
 # ── 창 안에서 도는 쪽(내부 — 사람이 부르지 않는다) ─────────────────────────────────────────────────────
 if [[ "${1:-}" == "__ctrl" ]]; then
   # __ctrl <신호 파일> <net> <묶음> <슬롯> <state csv> <part 0|1> <g1_ctrl> [KEY=VALUE ...]
@@ -177,7 +220,7 @@ if [[ "${1:-}" == "__ctrl" ]]; then
     if [[ -s "$CSV" ]]; then mv -f "$CSV" "${CSV%.part}" && echo "[run] G1_STATE_CSV -> ${CSV%.part} ($(wc -l < "${CSV%.part}") 줄)"
     else echo "[run] ⚠ G1_STATE_CSV 가 비었다 ($CSV)"; fi
   fi
-  echo "[run] g1_ctrl 끝 (rc=$RC) — 창은 남겨 둔다. 정리: tmux kill-session -t $SESSION"
+  echo "[run] g1_ctrl 끝 (rc=$RC) — 창은 남겨 둔다. 정리(g1_ctrl 이 끝난 뒤라 지금 해도 된다): Ctrl-b d → tmux kill-session -t $SESSION"
   exit "$RC"
 fi
 if [[ "${1:-}" == "__relay" ]]; then
@@ -273,7 +316,8 @@ esac
 
 # 프로세스 · 세션 관문(«정책 무관 즉시 발산» 의 1순위 원인 — 두 제어기 · 섞인 lowstate)
 if pgrep -x g1_ctrl >/dev/null; then
-  die "g1_ctrl 이 이미 떠 있다(PID $(pgrep -x g1_ctrl | tr '\n' ' ')) — 두 제어기는 정책과 무관하게 발산한다. 그것을 먼저 끝낼 것"
+  HAS=0; tmux has-session -t "=$SESSION" 2>/dev/null && HAS=1
+  die "$(busy_hint "$HAS" "$(pgrep -x g1_ctrl | tr '\n' ' ')")"
 fi
 if [[ "$NET" == lo ]]; then
   NSIM="$(pgrep -x unitree_mujoco | wc -l)"
@@ -285,7 +329,7 @@ tmux has-session -t "=$SESSION" 2>/dev/null && die "tmux 세션 $SESSION 이 이
 RELAY_PY="${G1_ARCADE_RELAY_PY:-$HOME/dyros_ws/piene_ws/piene_g1_logger/.venv/bin/python}"
 RELAY_ARGS=()
 if [[ $RELAY -eq 1 ]]; then
-  [[ -n "$RELAY_BIND" ]] || { if [[ "$NET" == lo ]]; then RELAY_BIND=127.0.0.1; else RELAY_BIND=192.168.3.2; fi; }
+  [[ -n "$RELAY_BIND" ]] || RELAY_BIND="$(default_bind "$NET")"
   command -v "$RELAY_PY" >/dev/null || die "중계 인터프리터가 없다: $RELAY_PY (G1_ARCADE_RELAY_PY 로 바꾼다)"
   "$RELAY_PY" -c 'import websockets, msgpack' 2>/dev/null || die "$RELAY_PY 에 websockets · msgpack 이 없다"
   [[ -f "$HERE/arcade_relay2.py" ]] || die "중계 v2 가 없다: $HERE/arcade_relay2.py"
@@ -331,7 +375,6 @@ tmux set-option -w -t "$SESSION:ctrl" remain-on-exit on >/dev/null || die "remai
 tmux pipe-pane -t "$SESSION:ctrl" -o "cat >> $(printf '%q' "$CTL_LOG")" || die "pipe-pane 을 못 걸었다"
 touch "$RUNTMP/go_ctrl"
 
-pane_alive() { [[ "$(tmux list-panes -t "$SESSION:$1" -F '#{pane_dead}' 2>/dev/null)" == 0 ]]; }
 ALIVE=1
 for ((i = 0; i < 600; i++)); do   # 60 s — ORT 세션 · 예열(로봇은 com1 보다 느리다). 끝 표지 = FSM 루프의 [rt] FSM 1kHz 줄(아케이드 줄들 뒤)
   L="$(clean_log "$CTL_LOG")"
@@ -348,13 +391,13 @@ if [[ $ALIVE -ne 1 ]] || grep -qF '기동 거부' <<< "$L"; then
   judge_startup "$NET" "$L" "$SLOT" "$BUNDLE" "$MANIFEST_MD5"
   echo "[run] 🔴 g1_ctrl 이 기동을 거부했거나 끝났다(마커 안 씀):"
   grep -E '기동 거부|\[critical\]|\[error\]' <<< "$L" | msg_of | head -8 | sed 's/^/    /'
-  echo "[run]    창 출력: tmux attach -t $SESSION (끝난 창은 남아 있다) · 정리: tmux kill-session -t $SESSION"
+  stop_after_red
   exit 1
 fi
 judge_startup "$NET" "$L" "$SLOT" "$BUNDLE" "$MANIFEST_MD5"
 if [[ $BAD -ne 0 ]]; then
-  echo "[run] 🔴 기동 로그 판정 🔴 $BAD 개 — $([[ "$NET" != lo ]] && echo "실기 운용 금지, g1_ctrl 을 끌 것. ")중계 안 띄움 · 마커 안 씀."
-  echo "[run]    g1_ctrl 은 떠 있다(Passive). 끝내기: tmux attach -t $SESSION → Ctrl-C · 정리: tmux kill-session -t $SESSION"
+  echo "[run] 🔴 기동 로그 판정 🔴 $BAD 개 — $([[ "$NET" != lo ]] && echo "실기 운용 금지. ")중계 안 띄움 · 마커 안 씀."
+  stop_after_red
   exit 1
 fi
 
@@ -376,7 +419,7 @@ if [[ $RELAY -eq 1 ]]; then
   if [[ $UP -ne 1 ]]; then
     echo "[run] 🔴 이 창의 중계 v2(pid ${RPID:-모름})가 :$RELAY_PORT LISTEN 을 쥐지 못했다(마커 안 씀) — 창 relay 출력:"
     clean_log "$RELAY_LOG" | tail -8 | sed 's/^/    /'
-    echo "[run]    g1_ctrl 은 떠 있다(Passive). 정리: tmux kill-session -t $SESSION"
+    stop_after_red
     exit 1
   fi
   echo "[run] 중계 v2 pid $RPID 가 ws://$RELAY_BIND:$RELAY_PORT LISTEN 을 쥠(창 relay · 출력 $RELAY_LOG)"
@@ -397,7 +440,7 @@ fi
   echo "relay=$([[ $RELAY -eq 1 ]] && echo "ws://$RELAY_BIND:$RELAY_PORT" || echo off)"
   if [[ ${#PASS[@]} -gt 0 ]]; then echo "env=${PASS[*]}"; fi
 } > "$MARK.tmp" && mv -f "$MARK.tmp" "$MARK" || echo "[run] ⚠ 마커 $MARK 를 못 썼다 — 대시보드가 이 실험의 슬롯을 모른다"
-echo "[run] 🟢 떴다(마커 $MARK). 다음: tmux attach -t $SESSION → 창 ctrl 에서 f → m (사람이 친다)$([[ $RELAY -eq 1 ]] && echo " · 브라우저 ?mode=real2&relay=ws://$RELAY_BIND:$RELAY_PORT")"
+echo "[run] 🟢 떴다(마커 $MARK). 이 줄을 다시 치지 않는다. 다음: tmux attach -t $SESSION → 창 ctrl 에서 f → m (사람이 친다)$([[ $RELAY -eq 1 ]] && echo " · 브라우저 ?mode=real2&relay=ws://$RELAY_BIND:$RELAY_PORT")"
 echo "[run]    m 뒤 창 ctrl 의 [rt] 정책 50Hz -> SCHED_FIFO 줄도 볼 것(FSM 과 같은 권한 — 실기에서 «실패» 면 p)"
-echo "[run]    멈추기: 창 ctrl 에서 p → Ctrl-C · 정리: tmux kill-session -t $SESSION"
+echo "[run]    멈추기: 창 ctrl 에서 p → Ctrl-C · 정리(g1_ctrl 이 끝난 뒤에만): tmux kill-session -t $SESSION"
 exit 0
