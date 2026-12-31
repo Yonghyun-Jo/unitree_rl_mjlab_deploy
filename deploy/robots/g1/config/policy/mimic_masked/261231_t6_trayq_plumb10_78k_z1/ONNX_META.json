@@ -1,0 +1,74 @@
+{
+  "exported_at": "2026-12-31",
+  "slot": "261231_t6_trayq_plumb10_78k_z1",
+  "trial": "t6",
+  "trial_day": "2026-12-31",
+  "summary": "쟁반 네발 기립 PLUMB 원뿔 10°(한계각 30 → 10° 일정) 77,999 — z 1 고정",
+  "watch": [
+    "G 전에 스스로 일어서는가(네발 대기 — z 를 이것으로 고른다)",
+    "기립 중 19 cm · 26 cm 물체",
+    "20° 판(77,999 z 5) 대비"
+  ],
+  "note": "쟁반 2단계 PLUMB(efppo_z κ 6 · z 0 ~ 8 · 원뿔 10° + 수평 35° · tiltg20w10), 배포 z 1 고정(접음). run 2026-12-29_03-24-11_m5ez_tray_quad_c30to10r5k_lvl35_tiltg20w10_k6_z0-8_from68k_10k(--ef-cone-sched 30:10:5000, 68,000 → 77,999)의 model_77999. 학습 sim(DR · 학습 시드 하나, 825 시도): 상수 예산 1 에서 기립 98.5 % · 1.10 s · 40 cm 온전 14.1 ± 1.2 %(예산 0 = 13.2). 논문 표의 10° EFPPO 네발 칸은 어느 run 을 쓸지 결정 대기. 원장 = RUN_INDEX.md §1 · aiws mjlab_g1_motion/experiments/261219_tray_task_cone.md 12-30 절.",
+  "staged_by": "deploy/scripts/stage_candidates.py",
+  "requires": [
+    "obs_contract",
+    "gait_mode_table",
+    "ref_foot_height_ref",
+    "gait_settle",
+    "gait_min_swing",
+    "safety_per_joint",
+    "mode_table",
+    "obs_contract_v2",
+    "mode5_driver",
+    "ground_safety",
+    "limb_z_obs",
+    "slot_fallback"
+  ],
+  "sampling_steps": "6",
+  "actor_hidden_dims": "[1024, 1024, 1024, 512]",
+  "obs_dim": "3006",
+  "obs_contract_version": "2",
+  "obs_contract": "base_ang_vel:3:10,projected_gravity:3:10,command:58:10,motion_root_ori_b:6:10,joint_pos:29:10,joint_vel:29:10,actions:29:10,base_vel:3:10,mask:8:10,foot_z:2:10,limb_z:4:10,mode5_cmd:53:10,preview_on:1:1,preview_k1:35:1,preview:700:1",
+  "flow_base_checkpoint": "logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt",
+  "mode1_ckpt": "none",
+  "mode1_run": "",
+  "mode1_launch_commit": "",
+  "mode1_launch_commit_inferred": false,
+  "mode2_ckpt": "none",
+  "mode3_ckpt": "none",
+  "manifest": "motions/g1_flow_specialists_c3_m6.yaml",
+  "deploy_min_swing": 0.0,
+  "gait_parity": {
+    "근거": "체크포인트 run 의 training_meta.json commit 에서 stage4_mode1_env_cfg.FOOT_GEN 을 읽어 대조",
+    "train_FOOT_GEN": {},
+    "min_swing": "mode1 없음 (한 skill 슬롯) — FOOT_GEN·min_swing 해당 없음"
+  },
+  "verify": {
+    "onnx_vs_torch": "max|Δ| = 6.199e-06 (tol 0.0001) OK · modes 1,2,3,4,5",
+    "graph": "그래프 검증 OK — GEMM 45 = enc 4 + motion 2 + actor 5×6 + heads 9",
+    "obs_contract_sum": "obs 계약 15항 합=3006 == obs 3006  OK",
+    "mask_slice": "mask slice (1672, 1680) == env.command_mask()  OK",
+    "heads_pairing": [],
+    "onnx_md5": "af8c6e26003b5edc9c42928596b3146c",
+    "sim2sim_walk": "미실행 — 사용자가 확인",
+    "real_robot": "미실행"
+  },
+  "export_cmd": "cd /home/piene/mjlab1.4/mjlab_g1_final && /home/piene/.local/bin/uv run --no-sync --with onnxruntime==1.22.0 python -m mjlab_g1_motion.scripts.tools.export_multihead_onnx --flow-base-checkpoint logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt --manifest motions/g1_flow_specialists_c3_m6.yaml --head 5=/home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-29_03-24-11_m5ez_tray_quad_c30to10r5k_lvl35_tiltg20w10_k6_z0-8_from68k_10k_z1/model_77999.pt --sampling-steps 6 --out exported/261231_t6_trayq_plumb10_78k_z1/policy.onnx",
+  "deployed": {
+    "status": "pending — stage_candidates --robot 또는 policy_slot push"
+  },
+  "export_commit": {
+    "head": "a5d963ccae54b38a62cbd5cd8765078f538fba33",
+    "dirty": [],
+    "at": "2026-12-31T09:02:45"
+  },
+  "heads": {
+    "5": "/home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-29_03-24-11_m5ez_tray_quad_c30to10r5k_lvl35_tiltg20w10_k6_z0-8_from68k_10k_z1/model_77999.pt"
+  },
+  "modes": [
+    5
+  ],
+  "mjlab_ws": "/home/piene/mjlab1.4/mjlab_g1_final",
+  "clips": 0
+}

@@ -1,0 +1,141 @@
+# 쟁반 과제 2단계 기립 — 빠진 칸 채우기(12-31): PPO-Lag(λ 3) 20° · 10°, PLUMB 10°, RCRL 10°. 아케이드 cup(누움 K) · cup_quad(네발 K) 의 쟁반 갈래 후보.
+# 사용자 12-31: «tray 에서 10도, 20도에 해당하는 supine get up EFPPO, PPO Lag 를 전부 … kneeling get up 도 … 놓친게 있으면 넣어줘»(내일 실기).
+# 고른 반복 = Paper_write/RAL_cup_safety/results/success_criteria.yaml 의 표 칸(cells.waiter) · 수치 = RUN_INDEX.md §2.
+# PPO-Lag · RCRL = 예산 z 입력 없음 → 원본 체크포인트를 head 로. PLUMB = z 를 첫 층 bias 로 접은 사본(_cup_demo/efz_fold/…_z<값>, 최대 차 4.8e-7).
+#   누운 PLUMB 10° 는 지난 누운 PLUMB(261228 t1)와 같이 z 1. 네발 PLUMB 10° 는 z 1 · 3 · 5 를 만들어 아케이드 헤드리스(K 뒤 G 까지 기다리는가)로 고른다 — 고른 것만 등록.
+#   🔴 RUN_INDEX 의 PLUMB 수치는 예산을 매 스텝 푸는 조건(budget network)이다. 고정 z 판을 학습 sim 에서 따로 재지는 않았다(네발 10° 만 상수 예산 1 값).
+#   고른 결과(12-31 아케이드 헤드리스 · 실기 안전 판정 켬 · K → 7 s → G, 물체 둘 × 3 판): z 1 · z 3 은 G 전에 스스로 일어나고(골반 0.56 ~ 0.58 m), z 5 는 G 까지 기다리지만
+#   서다가 기울기 61° 로 Passive(6 판 중 2). 맞는 z 를 못 찾아, 넘어짐 · 안전 처분이 없는 z 1(t6)만 아케이드 후보에 넣었다. t7 · t8 슬롯은 커밋하지 않는다(시험 기록으로만 남김).
+# 버튼 표 · base · manifest = 지난 쟁반 기립 슬롯(261228)과 같다. ACTIVE.yaml · config 기본 슬롯은 그대로(시뮬 · 아케이드 후보 전용).
+day: 261231
+candidates:
+  - alias: t1
+    label: tray5_lag20_82k5
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: /home/piene/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-27_06-35-41_m5lag_tray_cone20_lvl35_tiltg20w10_lamfix3_from80k5_2k/model_82499.pt
+    modes: [5]
+    summary: "쟁반 누운 기립 PPO-Lag(λ 3) 원뿔 20° 82,499 — 대조군, 학습 sim 19 cm 99.8 %"
+    watch: ["기립 중 판 기울기와 19 cm · 26 cm 물체", "선 뒤 높이(λ 상한 없는 옛 판은 0.66 m 로 덜 섰다)", "PLUMB 82,499 와 일어서는 시간(4.0 s)"]
+    note: "쟁반 2단계 PPO-Lag(--safety lagrangian · λ 3 고정 · 원뿔 20° + 수평 35° · tiltg20w10), 예산 z 입력 없음. run 2026-12-27_06-35-41_m5lag_tray_cone20_lvl35_tiltg20w10_lamfix3_from80k5_2k(ahtcai, 81,000 부터 · 앞부분 도지 2026-12-26_22-03-47_…_from72k5_10k)의 model_82499. 학습 sim(DR · 학습 시드 하나): 기립 99.9 % · 4.00 s · 물체 온전 12 cm 99.9 · 19 cm 99.8 · 26 cm 92.8 · 40 cm 13.7 %. 원장 = Paper_write/RAL_cup_safety/results/RUN_INDEX.md · success_criteria.yaml(표 칸 slag3_82499)."
+  - alias: t2
+    label: tray5_plumb10_73k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: /home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-28_04-23-20_m5ez_tray_cone10_lvl35_tiltg20w10_k6_z0-8_from72k5_10k_z1/model_73000.pt
+    modes: [5]
+    summary: "쟁반 누운 기립 PLUMB 원뿔 10° 73,000 — z 1 고정, 학습 sim 기립 77.8 %(약함)"
+    watch: ["일어서는가(학습 sim 77.8 %)", "12 cm 물체만(19 cm 6.7 %)", "20° 판(82,499) 대비 판 기울기"]
+    note: "쟁반 2단계 PLUMB(efppo_z κ 6 · z 0 ~ 8 · 원뿔 10° + 수평 35° · tiltg20w10), 배포 z 1 고정(접음). run 2026-12-28_04-23-20_m5ez_tray_cone10_lvl35_tiltg20w10_k6_z0-8_from72k5_10k 의 model_73000. 학습 sim(DR · budget network · 학습 시드 하나): 기립 77.8 % · 3.46 s · 물체 온전 12 cm 59.1 · 19 cm 6.7 · 26 cm 0 · 40 cm 0 %. z 1 고정판을 학습 sim 에서 따로 재지는 않았다. 원장 = Paper_write/RAL_cup_safety/results/RUN_INDEX.md · success_criteria.yaml(표 칸 s10ez_73000)."
+  - alias: t3
+    label: tray5_lag10_80k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: /home/piene/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-27_15-33-10_m5lag_tray_cone10_lvl35_tiltg20w10_lamfix3_from72k5_10k/model_80000.pt
+    modes: [5]
+    summary: "쟁반 누운 기립 PPO-Lag(λ 3) 원뿔 10° 80,000 — 학습 sim 19 cm 46.1 %"
+    watch: ["기립 중 12 cm · 19 cm 물체", "선 뒤 서 있기", "20° 판(82,499) 대비 판 기울기"]
+    note: "쟁반 2단계 PPO-Lag(--safety lagrangian · λ 3 고정 · 원뿔 10° + 수평 35° · tiltg20w10), 예산 z 입력 없음. run 2026-12-27_15-33-10_m5lag_tray_cone10_lvl35_tiltg20w10_lamfix3_from72k5_10k 의 model_80000. 학습 sim(DR · 학습 시드 하나): 기립 99.8 % · 3.60 s · 물체 온전 12 cm 85.3 · 19 cm 46.1 · 26 cm 20.0 · 40 cm 0.5 %. 원장 = Paper_write/RAL_cup_safety/results/RUN_INDEX.md · success_criteria.yaml(표 칸 s10lag3_80000)."
+  - alias: t4
+    label: tray5_rcrl10_73k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: /home/piene/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-27_15-33-10_m5rcrl_tray_cone10_lvl35_tiltg20w10_lmax3_lr3e-5_critaux_from72k5_10k/model_73000.pt
+    modes: [5]
+    summary: "쟁반 누운 기립 RCRL 원뿔 10° 73,000 — 학습 sim 12 cm 70.4 %(19 cm 는 거의 못 지킴)"
+    watch: ["12 cm 물체만(19 cm 0.7 %)", "일어서는가(93.8 %)", "PLUMB 10° 73,000 대비"]
+    note: "쟁반 2단계 RCRL(--safety rcrl · λ_max 3 · lr 3e-5 · critic 덧칸 · 원뿔 10° + 수평 35° · tiltg20w10), 예산 z 입력 없음. run 2026-12-27_15-33-10_m5rcrl_tray_cone10_lvl35_tiltg20w10_lmax3_lr3e-5_critaux_from72k5_10k 의 model_73000. 학습 sim(DR · 학습 시드 하나): 기립 93.8 % · 3.78 s · 물체 온전 12 cm 70.4 · 19 cm 0.7 · 26 cm 0 · 40 cm 0 %. 원장 = Paper_write/RAL_cup_safety/results/RUN_INDEX.md · success_criteria.yaml(표 칸 s10rc_73000)."
+  - alias: t5
+    label: trayq_lag20_77k5
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: /home/piene/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-25_17-39-07_m5lag_tray_quad_cone20_lvl35_tiltg20w10_lamfix3_from68k_10k/model_77500.pt
+    modes: [5]
+    summary: "쟁반 네발 기립 PPO-Lag(λ 3) 원뿔 20° 77,500 — 대조군, 학습 sim 26 cm 94.5 %"
+    watch: ["G 전에 스스로 일어서는가(네발 대기)", "기립 중 19 cm · 26 cm 물체", "RCRL 77,000 대비"]
+    note: "쟁반 2단계 PPO-Lag(--safety lagrangian · λ 3 고정 · 원뿔 20° + 수평 35° · tiltg20w10), 예산 z 입력 없음. run 2026-12-25_17-39-07_m5lag_tray_quad_cone20_lvl35_tiltg20w10_lamfix3_from68k_10k 의 model_77500. 학습 sim(DR · 학습 시드 하나): 기립 99.6 % · 1.52 s · 물체 온전 12 cm 99.5 · 19 cm 98.9 · 26 cm 94.5 · 40 cm 68.8 %. 원장 = Paper_write/RAL_cup_safety/results/RUN_INDEX.md · success_criteria.yaml(표 칸 qlag3_77500)."
+  - alias: t6
+    label: trayq_plumb10_78k_z1
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: /home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-29_03-24-11_m5ez_tray_quad_c30to10r5k_lvl35_tiltg20w10_k6_z0-8_from68k_10k_z1/model_77999.pt
+    modes: [5]
+    summary: "쟁반 네발 기립 PLUMB 원뿔 10°(한계각 30 → 10° 일정) 77,999 — z 1 고정"
+    watch: ["G 전에 스스로 일어서는가(네발 대기 — z 를 이것으로 고른다)", "기립 중 19 cm · 26 cm 물체", "20° 판(77,999 z 5) 대비"]
+    note: "쟁반 2단계 PLUMB(efppo_z κ 6 · z 0 ~ 8 · 원뿔 10° + 수평 35° · tiltg20w10), 배포 z 1 고정(접음). run 2026-12-29_03-24-11_m5ez_tray_quad_c30to10r5k_lvl35_tiltg20w10_k6_z0-8_from68k_10k(--ef-cone-sched 30:10:5000, 68,000 → 77,999)의 model_77999. 학습 sim(DR · 학습 시드 하나, 825 시도): 상수 예산 1 에서 기립 98.5 % · 1.10 s · 40 cm 온전 14.1 ± 1.2 %(예산 0 = 13.2). 논문 표의 10° EFPPO 네발 칸은 어느 run 을 쓸지 결정 대기. 원장 = RUN_INDEX.md §1 · aiws mjlab_g1_motion/experiments/261219_tray_task_cone.md 12-30 절."
+  - alias: t7
+    label: trayq_plumb10_78k_z3
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: /home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-29_03-24-11_m5ez_tray_quad_c30to10r5k_lvl35_tiltg20w10_k6_z0-8_from68k_10k_z3/model_77999.pt
+    modes: [5]
+    summary: "쟁반 네발 기립 PLUMB 원뿔 10°(한계각 30 → 10° 일정) 77,999 — z 3 고정"
+    watch: ["G 전에 스스로 일어서는가(네발 대기 — z 를 이것으로 고른다)", "기립 중 19 cm · 26 cm 물체", "20° 판(77,999 z 5) 대비"]
+    note: "쟁반 2단계 PLUMB(efppo_z κ 6 · z 0 ~ 8 · 원뿔 10° + 수평 35° · tiltg20w10), 배포 z 3 고정(접음). run 2026-12-29_03-24-11_m5ez_tray_quad_c30to10r5k_lvl35_tiltg20w10_k6_z0-8_from68k_10k(--ef-cone-sched 30:10:5000, 68,000 → 77,999)의 model_77999. 학습 sim(DR · 학습 시드 하나, 825 시도): 상수 예산 1 에서 기립 98.5 % · 1.10 s · 40 cm 온전 14.1 ± 1.2 %(예산 0 = 13.2). 논문 표의 10° EFPPO 네발 칸은 어느 run 을 쓸지 결정 대기. 원장 = RUN_INDEX.md §1 · aiws mjlab_g1_motion/experiments/261219_tray_task_cone.md 12-30 절."
+  - alias: t8
+    label: trayq_plumb10_78k_z5
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: /home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-29_03-24-11_m5ez_tray_quad_c30to10r5k_lvl35_tiltg20w10_k6_z0-8_from68k_10k_z5/model_77999.pt
+    modes: [5]
+    summary: "쟁반 네발 기립 PLUMB 원뿔 10°(한계각 30 → 10° 일정) 77,999 — z 5 고정"
+    watch: ["G 전에 스스로 일어서는가(네발 대기 — z 를 이것으로 고른다)", "기립 중 19 cm · 26 cm 물체", "20° 판(77,999 z 5) 대비"]
+    note: "쟁반 2단계 PLUMB(efppo_z κ 6 · z 0 ~ 8 · 원뿔 10° + 수평 35° · tiltg20w10), 배포 z 5 고정(접음). run 2026-12-29_03-24-11_m5ez_tray_quad_c30to10r5k_lvl35_tiltg20w10_k6_z0-8_from68k_10k(--ef-cone-sched 30:10:5000, 68,000 → 77,999)의 model_77999. 학습 sim(DR · 학습 시드 하나, 825 시도): 상수 예산 1 에서 기립 98.5 % · 1.10 s · 40 cm 온전 14.1 ± 1.2 %(예산 0 = 13.2). 논문 표의 10° EFPPO 네발 칸은 어느 run 을 쓸지 결정 대기. 원장 = RUN_INDEX.md §1 · aiws mjlab_g1_motion/experiments/261219_tray_task_cone.md 12-30 절."
+  - alias: t9
+    label: trayq_lag10_78k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: /home/piene/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-27_05-52-24_m5lag_tray_quad_cone10_lvl35_tiltg20w10_lamfix3_from68k_10k/model_77999.pt
+    modes: [5]
+    summary: "쟁반 네발 기립 PPO-Lag(λ 3) 원뿔 10° 77,999 — 학습 sim 40 cm 88.6 %(쟁반 기립 중 최고)"
+    watch: ["G 전에 스스로 일어서는가(네발 대기)", "기립 중 26 cm · 40 cm 물체", "일어서는 시간(0.76 s 로 빠르다)"]
+    note: "쟁반 2단계 PPO-Lag(--safety lagrangian · λ 3 고정 · 원뿔 10° + 수평 35° · tiltg20w10), 예산 z 입력 없음. run 2026-12-27_05-52-24_m5lag_tray_quad_cone10_lvl35_tiltg20w10_lamfix3_from68k_10k 의 model_77999. 학습 sim(DR · 학습 시드 하나): 기립 99.5 % · 0.76 s · 물체 온전 12 cm 99.3 · 19 cm 98.7 · 26 cm 97.1 · 40 cm 88.6 %. 원장 = Paper_write/RAL_cup_safety/results/RUN_INDEX.md · success_criteria.yaml(표 칸 q10lag3_77999)."
+  - alias: t10
+    label: trayq_rcrl10_83k
+    mjlab: ~/mjlab1.4/mjlab_g1_final
+    base: logs/rsl_rl/g1_student/2026-10-18_16-03-26_stage2_v6final_c3m6_cap1024_steps6_resume139k5_60k/keep_199498.pt
+    manifest: motions/g1_flow_specialists_c3_m6.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      5: /home/piene/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-28_06-06-25_m5rcrl_tray_quad_cone10_lvl35_tiltg20w10_lmax3_lr3e-5_critaux_from78k_10k/model_83000.pt
+    modes: [5]
+    summary: "쟁반 네발 기립 RCRL 원뿔 10° 83,000(이어 학습) — 학습 sim 40 cm 78.2 %"
+    watch: ["G 전에 스스로 일어서는가(네발 대기)", "기립 중 26 cm · 40 cm 물체", "쟁반이 수평 35° 를 넘는 순간(77,999 는 35.6 % 시도)"]
+    note: "쟁반 2단계 RCRL(--safety rcrl · λ_max 3 · lr 3e-5 · critic 덧칸 · 원뿔 10° + 수평 35° · tiltg20w10), 예산 z 입력 없음. run 2026-12-28_06-06-25_m5rcrl_tray_quad_cone10_lvl35_tiltg20w10_lmax3_lr3e-5_critaux_from78k_10k(ahtcai, 77,999 → 87,999)의 model_83000. 학습 sim(DR · 학습 시드 하나, 스무 점 잼): 기립 97.9 % · 1.30 s · 40 cm 온전 78.2 %. 원장 = Paper_write/RAL_cup_safety/results/RUN_INDEX.md · success_criteria.yaml(표 칸 q10rc_83000)."
