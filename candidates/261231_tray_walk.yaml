@@ -1,0 +1,63 @@
+# 쟁반 과제 2단계 보행 · 달리기 — 빠진 칸 채우기(12-31): PPO-Lag(λ 3) 20° · 10°, PLUMB 10°, RCRL 10°. 아케이드 cup_walk 의 쟁반 갈래 후보.
+# 사용자 12-31: «walking 이나 running 도 … 실기 세팅에 (아케이드 세팅)에 다 넣어져있는지 … 놓친게 있으면 넣어줘»(내일 실기).
+# 고른 반복 = Paper_write/RAL_cup_safety/results/success_criteria.yaml 의 표 칸(cells.waiter.Walking) · 수치 = RUN_INDEX.md §2.
+# PPO-Lag · RCRL = 예산 z 입력 없음. PLUMB 10° = z 1 접음(지난 쟁반 보행 PLUMB 슬롯과 같은 값).
+# 지난 쟁반 보행 슬롯(261228)과 같은 base · manifest · 명령 줄. ACTIVE.yaml · config 기본 슬롯은 그대로(시뮬 · 아케이드 후보 전용).
+day: 261231
+candidates:
+  - alias: t1
+    label: trayw_lag20_106k
+    mjlab: ~/mjlab1.4/mjlab_g1_cupauto_walk
+    base: logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt
+    manifest: motions/g1_flow_specialists_c2.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      1: /home/piene/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-26_22-03-47_m1lag_tray_cone20_lvl35_std01_tiltg20w10_lamfix3_from105k5_10k/model_106000.pt
+    modes: [1]
+    min_swing: 0.08
+    summary: "쟁반 보행 · 달리기 PPO-Lag(λ 3) 원뿔 20° 106,000 — 대조군(이 뒤 체크포인트는 걷기를 멈춘다)"
+    watch: ["걷기 속도가 명령을 따라오는가(성공 95.7 %)", "달리기에서 19 cm · 26 cm 물체", "PLUMB 106,000 대비 팔 흔들림"]
+    note: "쟁반 2단계 PPO-Lag(--safety lagrangian · λ 3 고정 · 원뿔 20° + 수평 35° · tiltg20w10), 예산 z 입력 없음. 잡음 상한 0.1. run 2026-12-26_22-03-47_m1lag_tray_cone20_lvl35_std01_tiltg20w10_lamfix3_from105k5_10k(도지)의 model_106000. 학습 sim(DR · 학습 시드 하나) 걷기 / 달리기: 성공 95.7 / 100 % · 추종 0.89 / 0.94 · 물체 온전 12 cm 99.5 / 100 · 19 cm 93.4 / 97.2 · 26 cm 71.5 / 83.7 · 40 cm 21.4 / 26.4 %. 쓸 수 있는 점은 106,000 하나(106,500 부터 느려진다). 원장 = Paper_write/RAL_cup_safety/results/RUN_INDEX.md · success_criteria.yaml(표 칸 wlag3_106000)."
+  - alias: t2
+    label: trayw_plumb10_107k5
+    mjlab: ~/mjlab1.4/mjlab_g1_cupauto_walk
+    base: logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt
+    manifest: motions/g1_flow_specialists_c2.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      1: /home/piene/mjlab1.4/_cup_demo/efz_fold/2026-12-28_16-35-39_m1ez_tray_cone10_lvl35_std01_tiltg20w10_k6_z0-8_from105k5_10k_z1/model_107500.pt
+    modes: [1]
+    min_swing: 0.08
+    summary: "쟁반 보행 · 달리기 PLUMB 원뿔 10° 107,500 — z 1 고정"
+    watch: ["걷기 속도가 명령을 따라오는가", "멈추거나 방향을 바꿀 때 19 cm · 26 cm 물체", "20° 판(106,000) 대비 팔 흔들림"]
+    note: "쟁반 2단계 PLUMB(efppo_z κ 6 · z 0 ~ 8 · 원뿔 10° + 수평 35° · tiltg20w10), 배포 z 1 고정(접음). 잡음 상한 0.1. run 2026-12-28_16-35-39_m1ez_tray_cone10_lvl35_std01_tiltg20w10_k6_z0-8_from105k5_10k(도지, 105,500 → 115,498)의 model_107500. 학습 sim 원자료(_cup_demo/tray_cone20_meas_261224/meas/mid10/w10ez_107500.json, budget network) 걷기 / 달리기 물체 온전: 19 cm 100.0 / 99.4 · 40 cm 92.7 / 78.9 %(성공 기준을 곱하지 않은 값). z 1 고정판을 학습 sim 에서 따로 재지는 않았다. 원장 = Paper_write/RAL_cup_safety/results/RUN_INDEX.md · success_criteria.yaml(표 칸 w10ez_107500)."
+  - alias: t3
+    label: trayw_lag10_106k5
+    mjlab: ~/mjlab1.4/mjlab_g1_cupauto_walk
+    base: logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt
+    manifest: motions/g1_flow_specialists_c2.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      1: /home/piene/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-27_12-48-35_m1lag_tray_cone10_lvl35_std01_tiltg20w10_lamfix3_from105k5_10k/model_106500.pt
+    modes: [1]
+    min_swing: 0.08
+    summary: "쟁반 보행 · 달리기 PPO-Lag(λ 3) 원뿔 10° 106,500 — 걷기는 명령보다 느림(성공 56.4 %)"
+    watch: ["걷기 속도가 명령을 따라오는가(느리다)", "달리기에서 26 cm · 40 cm 물체", "RCRL 10° 107,500 대비"]
+    note: "쟁반 2단계 PPO-Lag(--safety lagrangian · λ 3 고정 · 원뿔 10° + 수평 35° · tiltg20w10), 예산 z 입력 없음. 잡음 상한 0.1. run 2026-12-27_12-48-35_m1lag_tray_cone10_lvl35_std01_tiltg20w10_lamfix3_from105k5_10k 의 model_106500. 학습 sim(DR · 학습 시드 하나) 걷기 / 달리기: 성공 56.4 / 97.9 % · 추종 0.81 / 0.87 · 물체 온전 12 cm 100 / 100 · 19 cm 99.1 / 100 · 26 cm 97.3 / 98.9 · 40 cm 73.6 / 77.9 %. 원장 = Paper_write/RAL_cup_safety/results/RUN_INDEX.md · success_criteria.yaml(표 칸 w10lag3_106500)."
+  - alias: t4
+    label: trayw_rcrl10_107k5
+    mjlab: ~/mjlab1.4/mjlab_g1_cupauto_walk
+    base: logs/rsl_rl/g1_student/2026-09-25_15-17-08_stage2_v5m6limb_crawl_p10_cap1024_steps6_resume109k5_30k/keep_139499_criticlimb.pt
+    manifest: motions/g1_flow_specialists_c2.yaml
+    sampling_steps: 6
+    template_slot: 260922_dev_v5_m45
+    heads:
+      1: /home/piene/mjlab1.4/mjlab_g1_motion/logs/rsl_rl/g1_student/2026-12-27_12-48-34_m1rcrl_tray_cone10_lvl35_std01_tiltg20w10_lmax3_lr3e-5_critaux_from105k5_10k/model_107500.pt
+    modes: [1]
+    min_swing: 0.08
+    summary: "쟁반 보행 · 달리기 RCRL 원뿔 10° 107,500 — 물체는 가장 잘 지키나 걷기는 느림(성공 48 %)"
+    watch: ["걷기 속도가 명령을 따라오는가(느리다)", "달리기에서 40 cm 물체(학습 sim 87.8 %)", "PLUMB 20° 106,000 대비 팔 흔들림"]
+    note: "쟁반 2단계 RCRL(--safety rcrl · λ_max 3 · lr 3e-5 · critic 덧칸 · 원뿔 10° + 수평 35° · tiltg20w10), 예산 z 입력 없음. 잡음 상한 0.1. run 2026-12-27_12-48-34_m1rcrl_tray_cone10_lvl35_std01_tiltg20w10_lmax3_lr3e-5_critaux_from105k5_10k 의 model_107500. 학습 sim(DR · 학습 시드 하나) 걷기 / 달리기: 성공 48.0 / 97.9 % · 추종 0.75 / 0.89 · 물체 온전 12 cm 100 / 100 · 19 cm 100 / 100 · 26 cm 100 / 100 · 40 cm 93.2 / 87.8 %. 원장 = Paper_write/RAL_cup_safety/results/RUN_INDEX.md · success_criteria.yaml(표 칸 w10rc_107500)."
